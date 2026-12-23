@@ -13,10 +13,14 @@ import { backSvgSize } from '../lib/starterDeckBuild.ts'
 import { isSvgFile } from '../lib/vectorSource.ts'
 import { getImageType } from '../lib/imageType.ts'
 import type { Card, CardSide, PixelCropRect } from '../types.ts'
+import { createTranslator } from '../i18n/messages.ts'
+import { en } from '../i18n/en.ts'
 import { SideCrop } from './SideCrop.tsx'
+import CardFace from './CardFace.tsx'
 
 const IMAGE_ACCEPT = '.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.svg,image/*'
 const numberFormat = new Intl.NumberFormat()
+const translate = createTranslator(en, 'en')
 
 type PaletteId = (typeof BACK_PALETTES)[number]['id']
 
@@ -36,9 +40,6 @@ export type StarterBackChoice =
 
 type StarterDeckPanelProps = {
   cardSize: Size
-  presetName: string
-  cardWidthMm: string
-  cardHeightMm: string
   paperName: string
   disabled: boolean
   isLoadingManifest: boolean
@@ -47,7 +48,6 @@ type StarterDeckPanelProps = {
   error?: string
   includeJokers: boolean
   onIncludeJokersChange: (include: boolean) => void
-  summaryText: string
   onCreate: (options: {
     includeJokers: boolean
     back: StarterBackChoice
@@ -56,9 +56,6 @@ type StarterDeckPanelProps = {
 
 export default function StarterDeckPanel({
   cardSize,
-  presetName,
-  cardWidthMm,
-  cardHeightMm,
   paperName,
   disabled,
   isLoadingManifest,
@@ -67,7 +64,6 @@ export default function StarterDeckPanel({
   error,
   includeJokers,
   onIncludeJokersChange,
-  summaryText,
   onCreate,
 }: StarterDeckPanelProps) {
   const [backType, setBackType] = useState<'design' | 'image'>('design')
@@ -86,28 +82,40 @@ export default function StarterDeckPanel({
   const previousGeometry = useRef({ cardSize, paperName })
   const palette = BACK_PALETTES.find((option) => option.id === paletteId) ?? BACK_PALETTES[0]
   const cropArea = cropAreaSize(cardSize, DEFAULT_BLEED, 'COLOR')
-  const designPreviews = useMemo(
-    () =>
-      BACK_DESIGNS.filter(({ id }) => ['LATTICE', 'STRIPES', 'DOTS'].includes(id)).map(
-        (option) => {
-          const size = backSvgSize(cardSize)
-          return {
-            ...option,
-            src: backSvgToDataUrl(
-              generateBackSvg({
-                design: option.id,
-                width: size.width,
-                height: size.height,
-                primary: palette.primary,
-                secondary: palette.secondary,
-                border,
-              }),
-            ),
-          }
-        },
+  const designPreviews = useMemo(() => {
+    const size = backSvgSize(cardSize)
+    return BACK_DESIGNS.filter(({ id }) =>
+      ['LATTICE', 'STRIPES', 'DOTS'].includes(id),
+    ).map((option) => ({
+      ...option,
+      src: backSvgToDataUrl(
+        generateBackSvg({
+          design: option.id,
+          width: size.width,
+          height: size.height,
+          primary: palette.primary,
+          secondary: palette.secondary,
+          border,
+        }),
       ),
-    [border, cardSize, palette],
-  )
+    }))
+  }, [border, cardSize, palette])
+  const selectedDesignPreview =
+    designPreviews.find((option) => option.id === design) ?? designPreviews[0]
+  const generatedBackPreview = selectedDesignPreview?.src ?? ''
+  const backPreview = draftCard?.backProcessedSrc ?? draftCard?.backSrc ?? generatedBackPreview
+  const previewCard: Card = {
+    id: 'starter-preview',
+    bleedMode: 'COLOR',
+    frontSrc: `${import.meta.env.BASE_URL}decks/classic/AS.svg`,
+    backSrc: backPreview,
+    frontIsVector: true,
+    backIsVector: true,
+    frontBackground: { enabled: false, color: '#ffffff' },
+    backBackground: { enabled: false, color: '#ffffff' },
+    bleedColor: '#ffffff',
+    quantity: 1,
+  }
   useEffect(
     () => () => {
       if (draftSourceUrl.current) URL.revokeObjectURL(draftSourceUrl.current)
@@ -198,7 +206,7 @@ export default function StarterDeckPanel({
     )
     setProcessedBlob(undefined)
     setCropError(undefined)
-    setCropResetMessage('The card size changed. Choose the crop again.')
+    setCropResetMessage(translate('starterDeck.cropReset'))
     setCropResetRevision((current) => current + 1)
   }, [cardSize, draftCard, paperName])
 
@@ -225,130 +233,159 @@ export default function StarterDeckPanel({
     (!imageFile || !draftCard?.backCrop || !processedBlob)
 
   return (
-    <section className="starter-panel" aria-labelledby="starter-title">
-      <div className="starter-heading">
-        <h2 id="starter-title">Standard 52-card deck</h2>
-        <span>{presetName.charAt(0) + presetName.slice(1).toLowerCase()} size, {cardWidthMm} by {cardHeightMm} mm</span>
-      </div>
-
-      <fieldset className="starter-fieldset" disabled={busy}>
-        <legend>1. Front set</legend>
-        <label className="front-set-tile">
-          <input type="radio" name="starter-front" checked readOnly aria-label="Classic front set" />
-          <span className="front-set-cards" aria-hidden="true">
-            <span>A♠</span><span className="red-suit">K♥</span><span className="red-suit">Q♦</span>
-          </span>
-          <span className="front-set-name">Classic</span>
-          <span className="front-set-note">More sets can be added later</span>
-        </label>
-        <label className="include-jokers">
-          <input
-            type="checkbox"
-            checked={includeJokers}
-            onChange={(event) => onIncludeJokersChange(event.currentTarget.checked)}
+    <section className={`starter-panel ${backType === 'image' ? 'is-cropping' : ''}`}>
+      <input
+        ref={imageInputRef}
+        className="hidden"
+        type="file"
+        accept={IMAGE_ACCEPT}
+        disabled={busy}
+        aria-label={translate('starterDeck.image.choose')}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0]
+          if (file) replaceDraft(file)
+          event.currentTarget.value = ''
+        }}
+      />
+      {backType === 'design' && (
+        <div className="starter-preview" role="group" aria-label={translate('starterDeck.preview.label')}>
+          <CardFace
+            card={previewCard}
+            side="front"
+            cardSize={cardSize}
+            showBleedRing
+            aspectIncludesBleed={false}
+            source={previewCard.frontSrc}
+            alt={translate('starterDeck.preview.front')}
           />
-          <span>Include 2 Jokers</span>
-        </label>
-      </fieldset>
+          <CardFace
+            card={previewCard}
+            side="back"
+            cardSize={cardSize}
+            showBleedRing
+            aspectIncludesBleed={false}
+            source={backPreview}
+            alt={translate('starterDeck.preview.back')}
+          />
+        </div>
+      )}
 
-      <fieldset disabled={busy} className="starter-fieldset">
-        <legend>2. Back</legend>
-        <div className="back-design-grid">
-          {designPreviews.map((option) => (
+      <div className="starter-controls">
+        {backType === 'design' ? (
+          <>
+            <h3>{translate('starterDeck.back.title')}</h3>
+            <div className="back-design-grid">
+              {designPreviews.map((option) => (
+                <button
+                  key={option.id}
+                  className={`back-design-tile ${design === option.id ? 'is-selected' : ''}`}
+                  type="button"
+                  aria-pressed={design === option.id}
+                  disabled={busy}
+                  onClick={() => {
+                    clearDraft()
+                    setDesign(option.id)
+                  }}
+                >
+                  <img
+                    src={option.src}
+                    alt=""
+                    style={{ aspectRatio: `${cardSize.width} / ${cardSize.height}` }}
+                  />
+                  {translate(`starterDeck.back.${option.id.toLowerCase()}`)}
+                </button>
+              ))}
+              <button
+                className="back-design-tile image-tile"
+                type="button"
+                aria-pressed={false}
+                disabled={busy}
+                onClick={() => imageInputRef.current?.click()}
+              >
+                <span className="image-tile-icon" aria-hidden="true">+</span>
+                {translate('starterDeck.back.myPicture')}
+              </button>
+            </div>
+
+            <div className="back-options">
+              <span className="sr-only">{translate('starterDeck.colors.title')}</span>
+              <div className="color-swatches" role="group" aria-label={translate('starterDeck.colors.title')}>
+                {BACK_PALETTES.map((option) => {
+                  const colorName = translate(`starterDeck.colors.${option.id.toLowerCase()}`)
+                  return (
+                    <button
+                      key={option.id}
+                      className={`color-swatch ${paletteId === option.id ? 'is-selected' : ''}`}
+                      type="button"
+                      aria-label={translate('starterDeck.colors.use', { colors: colorName })}
+                      aria-pressed={paletteId === option.id}
+                      disabled={busy}
+                      style={{
+                        background: `linear-gradient(135deg, ${option.primary} 50%, ${option.secondary} 50%)`,
+                      }}
+                      onClick={() => setPaletteId(option.id)}
+                    />
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="starter-toggles">
+              <button
+                className={`starter-toggle ${border ? 'is-selected' : ''}`}
+                type="button"
+                aria-pressed={border}
+                disabled={busy}
+                onClick={() => setBorder((current) => !current)}
+              >
+                {translate('starterDeck.border')}
+              </button>
+              <button
+                className={`starter-toggle ${includeJokers ? 'is-selected' : ''}`}
+                type="button"
+                aria-pressed={includeJokers}
+                disabled={busy}
+                onClick={() => onIncludeJokersChange(!includeJokers)}
+              >
+                {translate('starterDeck.jokers')}
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="starter-image-flow">
             <button
-              key={option.id}
-              className={`back-design-tile ${backType === 'design' && design === option.id ? 'is-selected' : ''}`}
+              className="btn btn-ghost min-h-11 self-start px-2"
               type="button"
-              aria-pressed={backType === 'design' && design === option.id}
+              disabled={busy}
               onClick={() => {
                 clearDraft()
-                setDesign(option.id)
                 setBackType('design')
               }}
             >
-              <img
-                src={option.src}
-                alt=""
-                style={{ aspectRatio: `${cardSize.width} / ${cardSize.height}` }}
-              />
-              {option.name}
+              {translate('starterDeck.back.toChoices')}
             </button>
-          ))}
-          <button
-            className={`back-design-tile image-tile ${backType === 'image' ? 'is-selected' : ''}`}
-            type="button"
-            aria-pressed={backType === 'image'}
-            onClick={() => {
-              setBackType('image')
-              imageInputRef.current?.click()
-            }}
-          >
-            <span className="image-tile-icon" aria-hidden="true">+</span>
-            My image
-          </button>
-        </div>
-
-        <input
-          ref={imageInputRef}
-          className="hidden"
-          type="file"
-          accept={IMAGE_ACCEPT}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0]
-            if (file) replaceDraft(file)
-            event.currentTarget.value = ''
-          }}
-        />
-
-        {backType === 'design' ? (
-          <div className="back-options">
-            <span className="color-label">Colors</span>
-            <div className="color-swatches" role="group" aria-label="Back colors">
-              {BACK_PALETTES.map((option) => (
-                <button
-                  key={option.id}
-                  className={`color-swatch ${paletteId === option.id ? 'is-selected' : ''}`}
-                  type="button"
-                  aria-label={`Use ${option.name} colors.`}
-                  aria-pressed={paletteId === option.id}
-                  style={{
-                    background: `linear-gradient(135deg, ${option.primary} 50%, ${option.secondary} 50%)`,
-                  }}
-                  onClick={() => setPaletteId(option.id)}
-                />
-              ))}
-            </div>
-            <label className="border-toggle">
-              <input
-                type="checkbox"
-                checked={border}
-                onChange={(event) => setBorder(event.currentTarget.checked)}
-              />
-              <span>Border</span>
-            </label>
-          </div>
-        ) : (
-          <div className="starter-image-flow">
-            <p>Choosing My image opens a crop step for the back before the deck is made.</p>
-            {draftCard?.backSrc ? (
+            {!draftCard?.backSrc ? (
               <>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    className="btn btn-outline min-h-11"
-                    type="button"
-                    onClick={() => imageInputRef.current?.click()}
-                  >
-                    Choose another image
-                  </button>
-                  <button
-                    className="btn btn-outline min-h-11"
-                    type="button"
-                    disabled={!draftCard}
-                    onClick={clearDraft}
-                  >
-                    Remove image
-                  </button>
-                </div>
+                <p>{translate('starterDeck.image.prompt')}</p>
+                <button
+                  className="btn btn-outline min-h-11"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => imageInputRef.current?.click()}
+                >
+                  {translate('starterDeck.image.choose')}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  className="btn btn-outline min-h-11 self-start"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => imageInputRef.current?.click()}
+                >
+                  {translate('starterDeck.image.replace')}
+                </button>
                 <SideCrop
                   key={`${draftCard.backSrc}:${cardSize.width}:${cardSize.height}:${paperName}:${cropResetRevision}`}
                   card={draftCard}
@@ -362,6 +399,9 @@ export default function StarterDeckPanel({
                   areaHeight={cropArea.height}
                   bleedMode="COLOR"
                   bleed={DEFAULT_BLEED}
+                  compact
+                  singleColumn
+                  showHeading={false}
                   seedMissingCrop
                   background={draftCard.backBackground}
                   error={cropError}
@@ -393,49 +433,43 @@ export default function StarterDeckPanel({
                   showImageActions={false}
                 />
               </>
-            ) : (
-              <button
-                className="btn btn-outline min-h-11"
-                type="button"
-                onClick={() => imageInputRef.current?.click()}
-              >
-                Choose an image
-              </button>
             )}
           </div>
         )}
-      </fieldset>
+      </div>
 
-      {missingImage && (
-        <p className="text-sm text-base-content/70">Choose an image and crop before you create the deck.</p>
-      )}
-      {cropResetMessage && <p className="text-sm text-warning" role="status">{cropResetMessage}</p>}
-      {cropError && <p className="text-sm text-error" role="alert">{cropError}</p>}
-      {backType === 'image' && imageFile && imageFile.size > 1_000_000 && (
-        <p className="text-sm text-warning">
-          This image is large. The project file will contain a copy for every card.
-        </p>
-      )}
+      <div className="starter-status">
+        {missingImage && (
+          <p className="text-sm text-base-content/70">{translate('starterDeck.image.missing')}</p>
+        )}
+        {cropResetMessage && <p className="text-sm text-warning" role="status">{cropResetMessage}</p>}
+        {cropError && <p className="text-sm text-error" role="alert">{cropError}</p>}
+        {backType === 'image' && imageFile && imageFile.size > 1_000_000 && (
+          <p className="text-sm text-warning">{translate('starterDeck.image.large')}</p>
+        )}
+        {isLoadingManifest && (
+          <p className="text-sm" role="status">{translate('starterDeck.loading')}</p>
+        )}
+        {isProcessing && progress && (
+          <p className="text-sm" role="status" aria-live="polite">
+            {translate('starterDeck.processing', {
+              done: numberFormat.format(progress.done),
+              total: numberFormat.format(progress.total),
+            })}
+          </p>
+        )}
+        {error && <p className="text-sm text-error" role="alert">{error}</p>}
+      </div>
       <div className="starter-create-row">
         <button
-          className="btn btn-primary min-h-[52px] rounded-lg px-7 text-base font-semibold"
+          className="btn btn-primary min-h-[52px] w-full rounded-lg px-7 text-base font-semibold"
           type="button"
           disabled={busy || missingImage}
-          onClick={handleCreate}
+          onClick={() => void handleCreate()}
         >
-          Create deck
+          {translate(includeJokers ? 'starterDeck.make54' : 'starterDeck.make52')}
         </button>
-        <span className="starter-summary">{summaryText}</span>
       </div>
-      {isLoadingManifest && (
-        <p className="text-sm" role="status">Loading the standard deck.</p>
-      )}
-      {isProcessing && progress && (
-        <p className="text-sm" role="status" aria-live="polite">
-          Processing card {numberFormat.format(progress.done)} of {numberFormat.format(progress.total)}.
-        </p>
-      )}
-      {error && <p className="text-sm text-error" role="alert">{error}</p>}
     </section>
   )
 }

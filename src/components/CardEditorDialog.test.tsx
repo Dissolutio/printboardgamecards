@@ -225,6 +225,14 @@ describe('CardEditorDialog', () => {
     )
     expect(sharpMarkup).toContain('>Sharp enough</span>')
   })
+
+  it('uses the compact crop workspace on the back step', () => {
+    const markup = renderDialog([makeCard('card-1'), makeCard('card-2')], 'card-1', true, 'back')
+
+    expect(markup).toContain('cropper-workspace-back')
+    expect(markup).toContain('This back is used on 2 cards.')
+    expect(markup).toContain('>Use this back on every card</button>')
+  })
 })
 
 describe('BackUsePanel', () => {

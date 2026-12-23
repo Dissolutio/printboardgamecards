@@ -133,6 +133,15 @@ function App() {
     pieceOrientation,
   }
   const { confirm, dialog: confirmDialog } = useConfirm()
+  const isAnyDialogOpen =
+    settingsDialogOpen ||
+    printDialogOpen ||
+    starterDeckDialogOpen ||
+    howPrintingWorksOpen ||
+    calibrationDialogOpen ||
+    cardEditorOpen ||
+    adjustPdfDialogOpen ||
+    confirmDialog !== null
   const cardState = useCards({
     appliedPreset,
     presetInProgress,
@@ -805,10 +814,7 @@ function App() {
         open={starterDeckDialogOpen}
         onClose={() => setStarterDeckDialogOpen(false)}
         cardSize={cardSize}
-        presetName={presetName}
         paperName={paperName}
-        exportMode={exportMode}
-        pieceOrientation={pieceOrientation}
         disabled={isProjectControlsDisabled}
         isLoadingManifest={isLoadingStarterManifest}
         isProcessing={isCreatingStarterDeck}
@@ -942,7 +948,7 @@ function App() {
       />
 
       {confirmDialog}
-      {toastMessage && (
+      {toastMessage && !isAnyDialogOpen && (
         <Toast
           message={toastMessage}
           actionLabel={translate('undo.button')}
