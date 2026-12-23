@@ -36,7 +36,6 @@ import PageDrawing from './PageDrawing.tsx'
 import PageGallery from './PageGallery.tsx'
 import CopiesReadout, { type QuantityUpdate } from './CopiesReadout.tsx'
 import { useThumbnails } from '../hooks/useThumbnails.ts'
-import { CARD_PRESETS } from '../lib/geometry.ts'
 import { slotKey, type CardSelection } from '../lib/pageGallery.ts'
 import PrintSettingsPanel from './PrintSettingsPanel.tsx'
 
