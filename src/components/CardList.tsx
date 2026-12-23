@@ -1,29 +1,27 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createTranslator } from '../i18n/messages.ts'
 import { en } from '../i18n/en.ts'
-import { formatNumber } from '../i18n/numbers.ts'
 import { calculateDeckGrid, showAddCardLabel } from '../lib/deckGrid.ts'
-import { hasBackground } from '../lib/piece.ts'
+import { cardSideOf, waveDelay, type FlipState, type TurnDirection } from '../lib/cardFlip.ts'
 import { createLongPress } from '../lib/longPress.ts'
 import { isBlankDeck } from '../lib/selection.ts'
 import type { Size } from '../lib/geometry.ts'
 import type { Card, CardSide } from '../types.ts'
-import CardFace from './CardFace.tsx'
+import CardTile from './CardTile.tsx'
+import { useThumbnails } from '../hooks/useThumbnails.ts'
+import { THUMBNAIL_SIZE } from '../lib/thumbnailStore.ts'
 
 const translate = createTranslator(en, 'en')
 const GRID_GAP = 6
-
-/** A restored picture that is not made yet. */
-function isWaiting(card: Card, side: CardSide): boolean {
-  return side === 'front'
-    ? Boolean(card.frontSrc && card.frontCrop && !card.frontProcessedSrc)
-    : Boolean(card.backSrc && card.backCrop && !card.backProcessedSrc)
-}
+const NO_CARDS: Card[] = []
 
 type CardListProps = {
   cards: Card[]
   cardSize: Size
   side: CardSide
+  /** Cards that show the other side. Without it every card shows `side`. */
+  flips?: FlipState
+  onFlip?: (cardId: string, direction?: TurnDirection) => void
   disabled: boolean
   onAdd: () => void
   onSelect: (cardId: string, side: CardSide) => void
@@ -41,6 +39,8 @@ export default function CardList({
   cards,
   cardSize,
   side,
+  flips,
+  onFlip,
   disabled,
   onAdd,
   onSelect,
@@ -52,7 +52,6 @@ export default function CardList({
   onLongPress,
 }: CardListProps) {
   const [longPress] = useState(() => createLongPress())
-  const idPrefix = useId()
   const selecting = selection !== undefined
   const gridAreaRef = useRef<HTMLDivElement>(null)
   const [area, setArea] = useState({ width: 358, height: 600 })
@@ -68,9 +67,12 @@ export default function CardList({
     maxTileWidth: 260,
   })
   const locale = new Intl.NumberFormat().resolvedOptions().locale
+  // Small tiles use small copies, so that turning many cards stays smooth.
+  const pixelRatio = typeof window === 'undefined' ? 1 : window.devicePixelRatio
+  const smallTiles = grid.tileHeight * pixelRatio <= THUMBNAIL_SIZE
+  const thumbnails = useThumbnails(smallTiles ? cards : NO_CARDS)
   const tileWidth = `${grid.tileWidth}px`
   const tileHeight = `${grid.tileHeight}px`
-  const checkSize = `${Math.round(Math.min(26, Math.max(16, grid.tileWidth * 0.3)))}px`
 
   useEffect(() => () => longPress.cancel(), [longPress])
 
@@ -124,131 +126,31 @@ export default function CardList({
           }}
         >
           {cards.map((card, index) => {
-            const hasImage =
-              side === 'front'
-                ? Boolean(card.frontSrc || card.frontProcessedSrc)
-                : Boolean(card.backSrc || card.backProcessedSrc)
-            const isEmpty = !hasImage && !hasBackground(card, side)
-            const labelKey = isEmpty
-              ? `deck.tile.${side}.empty`
-              : hasBackground(card, side)
-                ? `deck.tile.${side}.color`
-                : `deck.tile.${side}.picture`
-            const label = translate(labelKey, { number: index + 1 })
-
-            const checked = selection?.has(card.id) ?? false
-
+            const cardSide = flips ? cardSideOf(flips, card.id) : side
             return (
-              <button
+              <CardTile
                 key={card.id}
-                data-card-tile
-                data-card-id={card.id}
-                aria-label={label}
-                aria-describedby={
-                  card.quantity === 0 ? `${idPrefix}-${card.id}` : undefined
-                }
-                role={selecting ? 'checkbox' : undefined}
-                aria-checked={selecting ? checked : undefined}
-                className={`relative min-w-0 select-none overflow-hidden rounded-[5px] bg-[#1b2130] p-0 text-left [-webkit-touch-callout:none] [&_img]:pointer-events-none ${
-                  isEmpty || checked ? 'border-0' : 'border border-[#2c3547]'
-                }`}
-                type="button"
+                card={card}
+                number={index + 1}
+                cardSize={cardSize}
+                side={cardSide}
+                direction={flips?.directions.get(card.id) ?? (cardSide === 'back' ? 1 : -1)}
+                delayMs={flips?.wave ? waveDelay(index, cards.length) : 0}
+                width={grid.tileWidth}
+                height={grid.tileHeight}
+                locale={locale}
+                thumbnails={thumbnails.urls}
                 disabled={disabled}
-                style={{ width: tileWidth, height: tileHeight }}
-                onPointerDown={(event) => {
-                  if (!event.isPrimary) {
-                    longPress.cancel()
-                  } else if (event.button === 0 && !disabled) {
-                    longPress.down(
-                      event.clientX,
-                      event.clientY,
-                      selecting || !onLongPress ? undefined : () => onLongPress(card.id),
-                    )
-                  }
-                }}
-                onPointerMove={(event) => longPress.move(event.clientX, event.clientY)}
-                onPointerUp={longPress.cancel}
-                onPointerCancel={longPress.cancel}
-                onPointerLeave={longPress.cancel}
-                onContextMenu={(event) => event.preventDefault()}
-                onClick={(event) => {
-                  // The release after a long press must not act as a tap.
-                  if (longPress.takeClick(event.detail)) return
-                  if (selecting) onToggle?.(card.id)
-                  else onSelect(card.id, side)
-                }}
-              >
-                <span
-                  className={`block h-full w-full overflow-hidden rounded-[inherit] transition-transform motion-reduce:transition-none ${
-                    checked ? 'scale-[0.92] brightness-75' : ''
-                  } ${card.quantity === 0 ? 'opacity-50' : ''}`}
-                >
-                  {restoring && isWaiting(card, side) ? (
-                    <span
-                      data-picture-waiting
-                      className="block h-full w-full bg-[#2c3547] motion-safe:animate-pulse"
-                    />
-                  ) : (
-                    <CardFace
-                      card={card}
-                      side={side}
-                      cardSize={cardSize}
-                      showBleedRing={card.bleedMode === 'COLOR'}
-                      className="h-full w-full"
-                      alt={label}
-                    />
-                  )}
-                </span>
-                {checked && (
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-[5px] border-[3px] border-[#8f7bff]"
-                  />
-                )}
-                {highlightIds?.has(card.id) && (
-                  <span
-                    aria-hidden="true"
-                    data-new-card
-                    className="pointer-events-none absolute inset-0 rounded-[5px] border-4 border-[#8f7bff] motion-safe:animate-pulse"
-                  />
-                )}
-                {selecting && (
-                  <span
-                    aria-hidden="true"
-                    data-check-circle
-                    className={`pointer-events-none absolute left-[3px] top-[3px] flex items-center justify-center rounded-full border-2 border-white shadow-[0_0_0_1.5px_#10141c] ${
-                      checked ? 'bg-[#6a48f5]' : 'bg-[#10141c]/50'
-                    }`}
-                    style={{ width: checkSize, height: checkSize }}
-                  >
-                    {checked && (
-                      <svg viewBox="0 0 16 16" className="h-[75%] w-[75%]" fill="none" stroke="#ffffff" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="m3 8.5 3.2 3L13 4.5" />
-                      </svg>
-                    )}
-                  </span>
-                )}
-                {card.quantity === 0 && (
-                  <span
-                    id={`${idPrefix}-${card.id}`}
-                    data-not-printing-badge
-                    className="absolute right-1 top-1 rounded-full border border-[#a3adc2] bg-[#10141c] px-1.5 text-xs font-semibold text-[#e8ecf4]"
-                  >
-                    <span aria-hidden="true">{formatNumber(0, locale)}</span>
-                    <span className="sr-only">{translate('deck.tile.notPrinting')}</span>
-                  </span>
-                )}
-                {card.quantity > 1 && (
-                  <span
-                    aria-label={translate('card.copyCount.output', {
-                      count: card.quantity,
-                    })}
-                    className="absolute right-1 top-1 rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-content"
-                  >
-                    {formatNumber(card.quantity, locale)}
-                  </span>
-                )}
-              </button>
+                selecting={selecting}
+                checked={selection?.has(card.id) ?? false}
+                highlighted={highlightIds?.has(card.id) ?? false}
+                restoring={restoring}
+                longPress={longPress}
+                onSelect={onSelect}
+                onFlip={onFlip}
+                onToggle={onToggle}
+                onLongPress={onLongPress}
+              />
             )
           })}
           <button

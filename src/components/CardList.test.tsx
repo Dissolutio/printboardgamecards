@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import CardList from './CardList.tsx'
+import { flipCard, initialFlipState } from '../lib/cardFlip.ts'
 import type { Card } from '../types.ts'
 import { showAddCardLabel } from '../lib/deckGrid.ts'
 
@@ -74,5 +75,29 @@ describe('CardList deck grid', () => {
     expect(markup.match(/aria-checked="true"/g)).toHaveLength(1)
     expect(markup.match(/data-check-circle/g)).toHaveLength(2)
     expect(markup).toMatch(/aria-label="Add card"[^>]*disabled=""/)
+  })
+
+  it('shows the other side and its mark for a flipped card', () => {
+    const markup = renderToStaticMarkup(
+      <CardList
+        cards={[card, { ...card, id: 'card-2' }]}
+        cardSize={{ width: 180, height: 252 }}
+        side="front"
+        flips={flipCard(initialFlipState(), 'card-2', ['card-1', 'card-2'])}
+        onFlip={() => {}}
+        disabled={false}
+        onAdd={() => {}}
+        onSelect={() => {}}
+        onStartStarterDeck={() => {}}
+      />,
+    )
+
+    expect(markup).toContain('Card 1, front, empty')
+    expect(markup).toContain('Card 2, back, empty')
+    expect(markup).toContain('data-side-mark="front"')
+    expect(markup).toContain('data-side-mark="back"')
+    expect(markup.match(/aria-keyshortcuts="F"/g)).toHaveLength(2)
+    expect(markup.match(/class="card-3d-face"/g)).toHaveLength(2)
+    expect(markup).toContain('aria-label="Flip card 2"')
   })
 })

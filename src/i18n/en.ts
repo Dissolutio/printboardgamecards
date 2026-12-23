@@ -163,6 +163,7 @@ export const en: Catalog = {
   'deck.tile.back.empty': 'Card {number}, back, empty',
   'deck.tile.back.picture': 'Card {number}, back, has a picture',
   'deck.tile.back.color': 'Card {number}, back, has a color',
+  'deck.tile.flip': 'Flip card {number}',
   'deck.addCard': 'Add card',
   'deck.select.start': 'Select',
   'deck.select.startName': 'Select cards',

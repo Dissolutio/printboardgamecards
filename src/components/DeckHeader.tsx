@@ -14,7 +14,8 @@ type DeckHeaderProps = {
   sheets: number
   /** Every card that could print is set to 0 copies. */
   allZero?: boolean
-  side: CardSide
+  /** The side that every card shows, or mixed. */
+  side: CardSide | 'mixed'
   disabled: boolean
   historyDisabled: boolean
   canUndo: boolean
@@ -41,7 +42,7 @@ function SideSwitch({
   side,
   onChange,
 }: {
-  side: CardSide
+  side: CardSide | 'mixed'
   onChange: (side: CardSide) => void
 }) {
   return (

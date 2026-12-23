@@ -15,6 +15,8 @@ export function createLongPress(delayMs = LONG_PRESS_MS, slopPx = LONG_PRESS_SLO
 
   return {
     cancel,
+    /** True after the press was held long enough, until the next press. */
+    hasFired: () => fired,
     down(x: number, y: number, onLongPress?: () => void) {
       cancel()
       fired = false
