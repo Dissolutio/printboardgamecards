@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactNode,
+} from 'react'
 import type { KeyboardEvent } from 'react'
 import Cropper, { type Area, type MediaSize, type Point } from 'react-easy-crop'
 import CardFace from './CardFace.tsx'
@@ -23,6 +30,12 @@ import {
 } from '../lib/zoom.ts'
 
 const translate = createTranslator(en, 'en')
+const zoomControls = [
+  { label: 'cardEditor.zoom.outCoarse', text: '−', step: -COARSE_ZOOM_STEP },
+  { label: 'cardEditor.zoom.outFine', text: '▼', step: -FINE_ZOOM_STEP },
+  { label: 'cardEditor.zoom.inFine', text: '▲', step: FINE_ZOOM_STEP },
+  { label: 'cardEditor.zoom.inCoarse', text: '+', step: COARSE_ZOOM_STEP },
+] as const
 
 export type SideCropProps = {
   card: Card
@@ -53,7 +66,9 @@ export type SideCropProps = {
   onBackgroundChange: (side: CardSide, color: string) => void
   showImageActions?: boolean
   showHeading?: boolean
+  compact?: boolean
   extraControls?: ReactNode
+  advancedControls?: ReactNode
 }
 
 function asCrop(area: Area): PixelCropRect {
@@ -83,7 +98,9 @@ export function SideCrop({
   onBackgroundChange,
   showImageActions = true,
   showHeading = true,
+  compact = false,
   extraControls,
+  advancedControls,
 }: SideCropProps) {
   const workspaceRef = useRef<HTMLDivElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
@@ -92,7 +109,6 @@ export function SideCrop({
   const sliderChanging = useRef(false)
   const userActionInProgress = useRef(false)
   const zoomCommitFrame = useRef<number | undefined>(undefined)
-  const seededMissingCrop = useRef(false)
   const [workspaceSize, setWorkspaceSize] = useState({ width: 0, height: 0 })
   const [cropPosition, setCropPosition] = useState<Point>({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
@@ -172,14 +188,17 @@ export function SideCrop({
 
   function handleMediaLoaded(size: MediaSize) {
     setMediaSize(size)
-    if (crop || seededMissingCrop.current) return
+  }
 
-    seededMissingCrop.current = true
-    const initialCrop = centeredMaximumCrop(
-      { width: size.naturalWidth, height: size.naturalHeight },
-      { width: areaWidth, height: areaHeight },
-    )
-    commitCrop(initialCrop)
+  function selectImage(file: File | undefined) {
+    if (!file) return
+    onImageSelect(side, file)
+    if (imageInputRef.current) imageInputRef.current.value = ''
+  }
+
+  function handleImageDrop(event: DragEvent<HTMLButtonElement>) {
+    event.preventDefault()
+    selectImage(event.dataTransfer.files[0])
   }
 
   function handleCropComplete(_area: Area, areaPixels: Area) {
@@ -301,6 +320,8 @@ export function SideCrop({
   const locale = new Intl.NumberFormat().resolvedOptions().locale
   const replaceImageKey =
     side === 'front' ? 'cardEditor.replace.front' : 'cardEditor.replace.back'
+  const chooseImageKey =
+    side === 'front' ? 'cardEditor.choose.front' : 'cardEditor.choose.back'
   const bleedInsetX = frameSize ? (bleed / areaWidth) * frameSize.width : 0
   const bleedInsetY = frameSize ? (bleed / areaHeight) * frameSize.height : 0
   const ringWidth = frameSize ? (bleed / cardSize.width) * frameSize.width : 0
@@ -310,7 +331,17 @@ export function SideCrop({
       {showHeading && (
         <h3 className="mb-3 text-lg font-semibold capitalize">{side}</h3>
       )}
-      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]">
+      {showImageActions && (
+        <input
+          ref={imageInputRef}
+          className="sr-only"
+          type="file"
+          accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.svg,image/*"
+          aria-label={translate(replaceImageKey)}
+          onChange={(event) => selectImage(event.currentTarget.files?.[0])}
+        />
+      )}
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]">
         <div className="min-w-0">
           {source ? (
             <>
@@ -322,11 +353,21 @@ export function SideCrop({
                 onKeyDown={handleWorkspaceKeyDown}
                 onKeyUp={handleWorkspaceKeyUp}
                 style={{
-                  height: showHeading ? 'min(70vh, 520px)' : 'min(70vh, 420px)',
-                  maxHeight: '70vh',
+                  height: compact
+                    ? showHeading
+                      ? 'min(60vh, 520px)'
+                      : 'min(38vh, 360px)'
+                    : showHeading
+                      ? 'min(70vh, 520px)'
+                      : 'min(70vh, 420px)',
+                  maxHeight: compact ? (showHeading ? '60vh' : '38vh') : '70vh',
                   backgroundColor: visibleBackground,
                 }}
-                aria-label={`${side} image crop workspace. Arrow keys pan, plus and minus zoom.`}
+                aria-label={translate(
+                  side === 'front'
+                    ? 'cardEditor.workspace.label.front'
+                    : 'cardEditor.workspace.label.back',
+                )}
               >
                 {frameSize && (
                   <Cropper
@@ -345,9 +386,12 @@ export function SideCrop({
                     showGrid={false}
                     initialCroppedAreaPixels={crop}
                     mediaProps={{
-                      alt: `${side} crop source`,
-                      onError: () =>
-                        onError(side, 'This image could not be loaded. Try another file.'),
+                      alt: translate(
+                        side === 'front'
+                          ? 'cardEditor.source.alt.front'
+                          : 'cardEditor.source.alt.back',
+                      ),
+                      onError: () => onError(side, translate('cardEditor.image.error')),
                     }}
                     style={{
                       containerStyle: { width: '100%', height: '100%' },
@@ -395,31 +439,16 @@ export function SideCrop({
                   />
                 )}
               </div>
-              <p className="mt-2 text-xs text-[#a3adc2]">
-                Click the image, then use your keyboard: arrow keys nudge the image (hold Shift for 10x). The + and - keys zoom by 0.1 (hold Shift for 0.01).
-              </p>
-              <div className="mt-4 max-w-[220px]">
-                <p className="mb-2 text-sm font-medium">
-                  {translate('cardEditor.liveResult')}
-                </p>
-                <CardFace
-                  card={card}
-                  side={side}
-                  cardSize={cardSize}
-                  showBleedRing={bleedMode === 'COLOR'}
-                  aspectIncludesBleed={bleedMode === 'IMAGE'}
-                  source={processedSource}
-                  placeholder={
-                    side === 'front' && source && !processedSource
-                      ? 'Crop required'
-                      : undefined
-                  }
-                  alt={`${side} live crop result`}
-                />
-              </div>
             </>
           ) : (
-            <div className="mx-auto max-w-[300px]">
+            <button
+              className="mx-auto block w-full max-w-[250px] rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f7bff] lg:max-w-[300px]"
+              type="button"
+              aria-label={translate(chooseImageKey)}
+              onClick={() => imageInputRef.current?.click()}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={handleImageDrop}
+            >
               <CardFace
                 card={card}
                 side={side}
@@ -427,14 +456,36 @@ export function SideCrop({
                 showBleedRing={bleedMode === 'COLOR'}
                 aspectIncludesBleed={bleedMode === 'IMAGE'}
               />
-            </div>
+            </button>
           )}
         </div>
 
         <div className="min-w-0 space-y-4">
+          {!source && (
+            <div className="space-y-2">
+              <button
+                className="btn btn-primary min-h-11 w-full"
+                type="button"
+                onClick={() => imageInputRef.current?.click()}
+              >
+                {translate(chooseImageKey)}
+              </button>
+              <button
+                className="btn btn-outline min-h-11 w-full"
+                type="button"
+                onClick={() => onBackgroundToggle(side, true)}
+              >
+                {translate('cardEditor.background.plain')}
+              </button>
+            </div>
+          )}
+          {source && (
+            <>
           <div className="flex flex-wrap items-center gap-2">
             {isVector && source ? (
-              <span className="badge badge-neutral">Vector</span>
+              <span className="badge badge-neutral">
+                {translate('cardEditor.dpi.vector')}
+              </span>
             ) : dpi !== undefined ? (
               <>
                 <span
@@ -451,67 +502,14 @@ export function SideCrop({
                 </span>
               </>
             ) : null}
+            <span className="text-sm text-[#a3adc2]">
+              {translate('cardEditor.cutLineHint')}
+            </span>
           </div>
-
-          <div className="flex gap-2">
-            <button
-              className="btn min-h-11 flex-1 border border-[#2c3547] bg-[#1f2633]"
-              type="button"
-              onClick={() => setFraming('FIT')}
-              disabled={!mediaSize}
-            >
-              {translate('cardEditor.fit')}
-            </button>
-            <button
-              className="btn min-h-11 flex-1 border border-[#2c3547] bg-[#1f2633]"
-              type="button"
-              onClick={() => setFraming('FILL')}
-              disabled={!mediaSize}
-            >
-              {translate('cardEditor.fill')}
-            </button>
-            {showImageActions && (
-              <>
-                <input
-                  ref={imageInputRef}
-                  className="sr-only"
-                  type="file"
-                  accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.svg,image/*"
-                  aria-label={translate(replaceImageKey)}
-                  onChange={(event) => {
-                    const file = event.currentTarget.files?.[0]
-                    if (file) onImageSelect(side, file)
-                    event.currentTarget.value = ''
-                  }}
-                />
-                <button
-                  className="btn min-h-11 flex-1 border border-[#2c3547] bg-[#1f2633]"
-                  type="button"
-                  onClick={() => imageInputRef.current?.click()}
-                >
-                  {translate('cardEditor.replace')}
-                </button>
-              </>
-            )}
-          </div>
-          {showImageActions && (
-            <button
-              className="btn btn-outline min-h-11"
-              type="button"
-              disabled={!source}
-              onClick={() => {
-                if (imageInputRef.current) imageInputRef.current.value = ''
-                onImageRemove(side)
-              }}
-            >
-              {translate('cardEditor.removeImage')}
-            </button>
-          )}
-
-          <label className="form-control">
-            <span className="label-text mb-2">{translate('cardEditor.zoom')}</span>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <span>{translate('cardEditor.zoom')}</span>
             <input
-              className="range range-primary range-sm min-h-11"
+              className="range range-primary range-sm min-h-11 flex-1"
               type="range"
               min={MIN_ZOOM}
               max={MAX_ZOOM}
@@ -525,114 +523,194 @@ export function SideCrop({
               aria-label={translate('cardEditor.zoom.slider')}
             />
           </label>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <button
-              className="btn h-11 min-h-11 w-11"
+              className="btn min-h-11 border border-[#2c3547] bg-[#1f2633]"
               type="button"
-              aria-label={translate('cardEditor.zoom.outCoarse')}
-              title={translate('cardEditor.zoom.outCoarse')}
-              onClick={() => {
-                handleZoomChange(zoom - COARSE_ZOOM_STEP)
-                finishZoomInteraction()
-              }}
+              onClick={() => setFraming('FILL')}
+              disabled={!mediaSize}
             >
-              −
+              {translate('cardEditor.fill')}
             </button>
-            <button
-              className="btn h-11 min-h-11 w-11"
-              type="button"
-              aria-label={translate('cardEditor.zoom.inFine')}
-              title={translate('cardEditor.zoom.inFine')}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                handleZoomChange(zoom + FINE_ZOOM_STEP)
-                finishZoomInteraction()
-              }}
-            >
-              ▲
-            </button>
-            <button
-              className="btn h-11 min-h-11 w-11"
-              type="button"
-              aria-label={translate('cardEditor.zoom.outFine')}
-              title={translate('cardEditor.zoom.outFine')}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                handleZoomChange(zoom - FINE_ZOOM_STEP)
-                finishZoomInteraction()
-              }}
-            >
-              ▼
-            </button>
-            <input
-              className="input input-bordered zoom-number-input h-11 w-24 text-center"
-              type="number"
-              min={MIN_ZOOM}
-              max={MAX_ZOOM}
-              step={FINE_ZOOM_STEP}
-              aria-label={translate('cardEditor.zoom.exact')}
-              title={translate('cardEditor.zoom.exact')}
-              value={zoomInput}
-              onChange={(event) => setZoomInput(event.currentTarget.value)}
-              onBlur={commitZoomInput}
-              onKeyDown={(event) => {
-                if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-                  event.preventDefault()
-                  const step = event.shiftKey
-                    ? COARSE_ZOOM_STEP
-                    : FINE_ZOOM_STEP
-                  handleZoomChange(
-                    zoom + (event.key === 'ArrowDown' ? -step : step),
-                  )
-                } else if (event.key === 'Enter') {
-                  event.preventDefault()
-                  event.currentTarget.blur()
-                }
-              }}
-              onKeyUp={(event) => {
-                if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-                  finishZoomInteraction()
-                }
-              }}
-            />
-            <button
-              className="btn h-11 min-h-11 w-11"
-              type="button"
-              aria-label={translate('cardEditor.zoom.inCoarse')}
-              title={translate('cardEditor.zoom.inCoarse')}
-              onClick={() => {
-                handleZoomChange(zoom + COARSE_ZOOM_STEP)
-                finishZoomInteraction()
-              }}
-            >
-              +
-            </button>
+            <label className="btn min-h-11 cursor-pointer gap-2 border border-[#2c3547] bg-[#1f2633] px-2">
+              <span>{translate('cardEditor.edgeColor')}</span>
+              <input
+                className="h-7 w-7 cursor-pointer"
+                type="color"
+                aria-label={translate('cardEditor.edgeColor')}
+                value={background.color}
+                onChange={(event) => {
+                  if (!background.enabled) onBackgroundToggle(side, true)
+                  onBackgroundChange(side, event.currentTarget.value)
+                }}
+              />
+            </label>
+            {showImageActions && (
+              <button
+                className="btn min-h-11 border border-[#2c3547] bg-[#1f2633]"
+                type="button"
+                onClick={() => imageInputRef.current?.click()}
+              >
+                {translate('cardEditor.replace')}
+              </button>
+            )}
           </div>
-          <p className="text-xs text-[#a3adc2]">
-            {translate('cardEditor.zoom.steps')}
-          </p>
-
-          <label className="flex min-h-11 items-center gap-3 text-sm">
-            <input
-              className="checkbox checkbox-sm"
-              type="checkbox"
-              checked={background.enabled}
-              onChange={(event) => onBackgroundToggle(side, event.currentTarget.checked)}
-            />
-            <span>{translate('cardEditor.background')}</span>
-            <input
-              className="input input-bordered ml-auto h-11 w-12 p-1"
-              type="color"
-              aria-label={translate('cardEditor.backgroundColor')}
-              value={background.color}
-              onChange={(event) => onBackgroundChange(side, event.currentTarget.value)}
-            />
-          </label>
           {extraControls}
-          {source && error && (
-            <p role="alert" className="text-sm text-error">
-              {error}
-            </p>
+          <details
+            open={!compact}
+            className="rounded-xl border border-[#2c3547] bg-[#1f2633] p-3"
+          >
+            <summary className="min-h-11 cursor-pointer py-2 font-medium">
+              {translate('cardEditor.more')}
+            </summary>
+            <div className="space-y-3 pt-2">
+              <button
+                className="btn min-h-11 w-full border border-[#2c3547] bg-[#10141c]"
+                type="button"
+                onClick={() => setFraming('FIT')}
+                disabled={!mediaSize}
+              >
+                {translate('cardEditor.fit')}
+              </button>
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                {zoomControls.map(({ label, text, step }) => (
+                  <button
+                    key={label}
+                    className="btn h-11 min-h-11 w-11"
+                    type="button"
+                    aria-label={translate(label)}
+                    title={translate(label)}
+                    onClick={() => {
+                      handleZoomChange(zoom + step)
+                      finishZoomInteraction()
+                    }}
+                  >
+                    {text}
+                  </button>
+                ))}
+                <input
+                  className="input input-bordered zoom-number-input h-11 min-w-0 flex-1 text-center"
+                  type="number"
+                  min={MIN_ZOOM}
+                  max={MAX_ZOOM}
+                  step={FINE_ZOOM_STEP}
+                  aria-label={translate('cardEditor.zoom.exact')}
+                  title={translate('cardEditor.zoom.exact')}
+                  value={zoomInput}
+                  onChange={(event) => setZoomInput(event.currentTarget.value)}
+                  onBlur={commitZoomInput}
+                  onKeyDown={(event) => {
+                    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                      event.preventDefault()
+                      const step = event.shiftKey
+                        ? COARSE_ZOOM_STEP
+                        : FINE_ZOOM_STEP
+                      handleZoomChange(
+                        zoom + (event.key === 'ArrowDown' ? -step : step),
+                      )
+                    } else if (event.key === 'Enter') {
+                      event.preventDefault()
+                      event.currentTarget.blur()
+                    }
+                  }}
+                  onKeyUp={(event) => {
+                    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                      finishZoomInteraction()
+                    }
+                  }}
+                />
+              </div>
+              <p className="text-xs text-[#a3adc2]">
+                {translate('cardEditor.zoom.steps')}
+              </p>
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input
+                  className="checkbox checkbox-sm"
+                  type="checkbox"
+                  checked={background.enabled}
+                  onChange={(event) => onBackgroundToggle(side, event.currentTarget.checked)}
+                />
+                <span>{translate('cardEditor.background')}</span>
+                <input
+                  className="input input-bordered ml-auto h-11 w-12 p-1"
+                  type="color"
+                  aria-label={translate('cardEditor.backgroundColor')}
+                  value={background.color}
+                  onChange={(event) => onBackgroundChange(side, event.currentTarget.value)}
+                />
+              </label>
+              {showImageActions && (
+                <button
+                  className="btn btn-outline min-h-11 w-full"
+                  type="button"
+                  disabled={!source}
+                  onClick={() => {
+                    if (imageInputRef.current) imageInputRef.current.value = ''
+                    onImageRemove(side)
+                  }}
+                >
+                  {translate('cardEditor.removeImage')}
+                </button>
+              )}
+              {advancedControls}
+              <div className="max-w-[220px]">
+                <p className="mb-2 text-sm font-medium">
+                  {translate('cardEditor.liveResult')}
+                </p>
+                <CardFace
+                  card={card}
+                  side={side}
+                  cardSize={cardSize}
+                  showBleedRing={bleedMode === 'COLOR'}
+                  aspectIncludesBleed={bleedMode === 'IMAGE'}
+                  source={processedSource}
+                  alt={`${side} live crop result`}
+                />
+              </div>
+              {error && (
+                <p role="alert" className="text-sm text-error">
+                  {error}
+                </p>
+              )}
+            </div>
+          </details>
+            </>
+          )}
+          {!source && (
+            <>
+              {extraControls}
+              <details
+                open={!compact}
+                className="rounded-xl border border-[#2c3547] bg-[#1f2633] p-3"
+              >
+                <summary className="min-h-11 cursor-pointer py-2 font-medium">
+                  {translate('cardEditor.more')}
+                </summary>
+                <div className="space-y-3 pt-2">
+                  <label className="flex min-h-11 items-center gap-3 text-sm">
+                    <input
+                      className="checkbox checkbox-sm"
+                      type="checkbox"
+                      checked={background.enabled}
+                      onChange={(event) =>
+                        onBackgroundToggle(side, event.currentTarget.checked)
+                      }
+                    />
+                    <span>{translate('cardEditor.background')}</span>
+                    <input
+                      className="input input-bordered ml-auto h-11 w-12 p-1"
+                      type="color"
+                      aria-label={translate('cardEditor.backgroundColor')}
+                      value={background.color}
+                      onChange={(event) =>
+                        onBackgroundChange(side, event.currentTarget.value)
+                      }
+                    />
+                  </label>
+                  {advancedControls}
+                </div>
+              </details>
+            </>
           )}
         </div>
       </div>

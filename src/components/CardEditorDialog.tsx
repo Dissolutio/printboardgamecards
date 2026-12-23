@@ -1,10 +1,12 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import CardEditor from './CardEditor.tsx'
 import { Dialog } from './Dialog.tsx'
+import { useConfirm } from './useConfirm.tsx'
 import QuantityStepper from './QuantityStepper.tsx'
 import { createTranslator } from '../i18n/messages.ts'
 import { en } from '../i18n/en.ts'
 import type { Size } from '../lib/geometry.ts'
+import { hasBackground } from '../lib/piece.ts'
 import type { BleedMode, Card, CardSide } from '../types.ts'
 import type { useCards } from '../hooks/useCards.ts'
 
@@ -80,21 +82,54 @@ export default function CardEditorDialog({
     handleDuplicateCard,
     handleUseBackForEveryCard,
   } = cardState
+  const { confirm, dialog: deleteDialog } = useConfirm()
   const [tabState, setTabState] = useState<{ open: boolean; side: CardSide }>({
     open,
     side: initialSide,
   })
-  if (tabState.open !== open) {
-    setTabState({ open, side: open ? initialSide : tabState.side })
-  }
-  const side = tabState.side
   const tabRefs = useRef<Record<CardSide, HTMLButtonElement | null>>({
     front: null,
     back: null,
   })
+  const wasOpen = useRef(open)
   const cardIndex = cards.findIndex((card) => card.id === selectedId)
   const card = cards[cardIndex]
-  const backSourceCount = card?.backSrc
+
+  if (tabState.open !== open) {
+    setTabState({ open, side: open ? initialSide : tabState.side })
+  }
+  const side = tabState.side
+
+  useEffect(() => {
+    if (wasOpen.current && !open) {
+      const cardGridLabel = translate('deck.grid.label')
+      const grid = Array.from(
+        document.querySelectorAll<HTMLElement>('[aria-label]'),
+      ).find((element) => element.getAttribute('aria-label') === cardGridLabel)
+      const indexToFocus = cardIndex >= 0 ? cardIndex : 0
+      window.requestAnimationFrame(() => {
+        grid?.querySelectorAll<HTMLButtonElement>('button')[indexToFocus]?.focus()
+      })
+    }
+    wasOpen.current = open
+  }, [cardIndex, open])
+
+  if (!card || cardIndex < 0) return null
+
+  const cardPosition = cardIndex + 1
+  const title = translate('cardEditor.header.position', {
+    current: cardPosition,
+    total: cards.length,
+  })
+  const sideHasImage = (selectedSide: CardSide) =>
+    Boolean(
+      selectedSide === 'front'
+        ? card.frontSrc || card.frontProcessedSrc
+        : card.backSrc || card.backProcessedSrc,
+    )
+  const sideIsDone = (selectedSide: CardSide) =>
+    sideHasImage(selectedSide) || hasBackground(card, selectedSide)
+  const backSourceCount = card.backSrc
     ? cards.filter((item) => item.backSrc === card.backSrc).length
     : 0
 
@@ -118,10 +153,18 @@ export default function CardEditorDialog({
     }
   }
 
-  if (!card || cardIndex < 0) return null
+  async function handleDelete(cardId: string) {
+    const confirmed = await confirm({
+      title: translate('cardEditor.delete.title'),
+      message: translate('cardEditor.delete.message'),
+      confirmLabel: translate('cardEditor.delete.confirm'),
+      destructive: true,
+    })
+    if (!confirmed) return
+    onDelete(cardId)
+    onClose()
+  }
 
-  const cardPosition = cardIndex + 1
-  const title = translate('cardEditor.header.title', { number: cardPosition })
   const backPanel =
     side === 'back' ? (
       <BackUsePanel
@@ -133,46 +176,40 @@ export default function CardEditorDialog({
     ) : undefined
 
   return (
+    <>
     <Dialog
       open={open}
       onClose={onClose}
       title={title}
+      closeButtonLabel={translate('cardEditor.close')}
       fullScreenOnPhone
       footer={
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            className="btn btn-outline min-h-11"
-            type="button"
-            disabled={disabled}
-            onClick={() => handleDuplicateCard(card.id)}
-          >
-            {translate('cardEditor.footer.duplicate')}
-          </button>
-          <button
-            className="btn min-h-11 border bg-transparent"
-            style={{ color: '#ff7aa2', borderColor: '#5b2a3d' }}
-            type="button"
-            disabled={disabled}
-            onClick={() => onDelete(card.id)}
-          >
-            {translate('cardEditor.footer.delete')}
-          </button>
-          <span className="flex-1" />
+        <div className="flex items-center gap-2">
           <span className="text-sm text-[#a3adc2]">
-            {translate('cardEditor.footer.saveNote')}
+            {translate('cardEditor.copies')}
           </span>
+          <QuantityStepper
+            quantity={card.quantity}
+            cardLabel={title}
+            groupLabel={translate('cardEditor.copies')}
+            disabled={disabled}
+            decreaseLabel={translate('cardEditor.copies.fewer')}
+            increaseLabel={translate('cardEditor.copies.more')}
+            onStep={(direction) => handleQuantityStep(card.id, direction)}
+          />
+          <span className="flex-1" />
           <button
             className="btn btn-primary min-h-11 px-6"
             type="button"
-            onClick={onClose}
+            onClick={side === 'front' ? () => moveTab('back') : onClose}
           >
-            {translate('cardEditor.footer.done')}
+            {translate(side === 'front' ? 'cardEditor.footer.nextBack' : 'cardEditor.footer.done')}
           </button>
         </div>
       }
     >
-      <div className="sticky top-0 z-20 -mx-5 -mt-5 bg-[#181e29]">
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#2c3547] px-4 py-3">
+      <div className="flex min-h-full flex-col gap-3">
+        <div className="flex shrink-0 items-center gap-2 border-b border-[#2c3547] pb-3">
           <button
             className="btn min-h-11 w-11 border border-[#2c3547] bg-[#1f2633] p-0"
             type="button"
@@ -182,12 +219,6 @@ export default function CardEditorDialog({
           >
             ‹
           </button>
-          <span className="flex-1 whitespace-nowrap text-sm text-[#a3adc2]">
-            {translate('cardEditor.header.position', {
-              current: cardPosition,
-              total: cards.length,
-            })}
-          </span>
           <button
             className="btn min-h-11 w-11 border border-[#2c3547] bg-[#1f2633] p-0"
             type="button"
@@ -197,28 +228,40 @@ export default function CardEditorDialog({
           >
             ›
           </button>
-          <span className="ml-auto text-sm text-[#a3adc2]">
-            {translate('cardEditor.copies')}
-          </span>
-          <QuantityStepper
-            quantity={card.quantity}
-            cardLabel={title}
-            disabled={disabled}
-            decreaseLabel={translate('cardEditor.copies.fewer')}
-            increaseLabel={translate('cardEditor.copies.more')}
-            onStep={(direction) => handleQuantityStep(card.id, direction)}
-          />
-          <button
-            className="btn min-h-11 w-11 border border-[#2c3547] bg-transparent p-0 text-xl"
-            type="button"
-            aria-label={translate('cardEditor.close')}
-            onClick={onClose}
-          >
-            ×
-          </button>
+          <span className="flex-1" />
+          <details className="dropdown dropdown-end">
+            <summary
+              className="btn min-h-11 w-11 list-none border border-[#2c3547] bg-transparent p-0 text-xl"
+              aria-label={translate('cardEditor.menu')}
+            >
+              …
+            </summary>
+            <ul className="menu dropdown-content z-30 mt-2 w-48 rounded-box border border-[#2c3547] bg-[#1f2633] p-2 shadow">
+              <li>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => handleDuplicateCard(card.id)}
+                >
+                  {translate('cardEditor.footer.duplicate')}
+                </button>
+              </li>
+              <li>
+                <button
+                  className="text-[#ff7aa2]"
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => void handleDelete(card.id)}
+                >
+                  {translate('cardEditor.footer.delete')}
+                </button>
+              </li>
+            </ul>
+          </details>
         </div>
+
         <div
-          className="flex gap-2 border-b border-[#2c3547] px-4"
+          className="grid shrink-0 grid-cols-2 gap-2"
           role="tablist"
           aria-label={translate('cardEditor.tabs.label')}
         >
@@ -228,10 +271,10 @@ export default function CardEditorDialog({
               ref={(element) => {
                 tabRefs.current[tabSide] = element
               }}
-              className={`min-h-11 border-b-[3px] px-5 ${
+              className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border-b-[3px] px-3 ${
                 side === tabSide
                   ? 'border-[#8f7bff] font-semibold text-[#e8ecf4]'
-                  : 'border-transparent text-[#a3adc2]'
+                  : 'border-transparent bg-[#1f2633] text-[#a3adc2]'
               }`}
               type="button"
               role="tab"
@@ -244,34 +287,39 @@ export default function CardEditorDialog({
               }
               onKeyDown={handleTabKeyDown}
             >
-              {translate(tabSide === 'front' ? 'cardEditor.tabs.front' : 'cardEditor.tabs.back')}
+              {translate(tabSide === 'front' ? 'cardEditor.tabs.front.step' : 'cardEditor.tabs.back.step')}
+              <span className={sideIsDone(tabSide) ? 'text-[#7ee2a8]' : 'text-[#a3adc2]'}>
+                {translate(sideIsDone(tabSide) ? 'cardEditor.side.done' : 'cardEditor.side.empty')}
+              </span>
             </button>
           ))}
         </div>
-      </div>
 
-      <div
-        className="space-y-4 pt-4"
-        role="tabpanel"
-        id="card-editor-panel"
-        aria-labelledby={`card-editor-tab-${side}`}
-      >
-        <CardEditor
-          key={card.id}
-          card={card}
-          side={side}
-          backPanel={backPanel}
-          cardSize={cardSize}
-          errors={errors}
-          onCardChange={updateCard}
-          onBleedModeChange={onBleedModeChange}
-          onImageSelect={handleImageSelect}
-          onImageRemove={handleImageRemove}
-          onCropChange={handleCropChange}
-          onProcessedImage={handleProcessedImage}
-          onError={handleError}
-        />
+        <div
+          className="min-h-0 flex-1"
+          role="tabpanel"
+          id="card-editor-panel"
+          aria-labelledby={`card-editor-tab-${side}`}
+        >
+          <CardEditor
+            key={card.id}
+            card={card}
+            side={side}
+            backPanel={backPanel}
+            cardSize={cardSize}
+            errors={errors}
+            onCardChange={updateCard}
+            onBleedModeChange={onBleedModeChange}
+            onImageSelect={handleImageSelect}
+            onImageRemove={handleImageRemove}
+            onCropChange={handleCropChange}
+            onProcessedImage={handleProcessedImage}
+            onError={handleError}
+          />
+        </div>
       </div>
     </Dialog>
+      {deleteDialog}
+    </>
   )
 }

@@ -1,12 +1,16 @@
 import {
   quantityLabel,
 } from '../lib/deck.ts'
+import { createTranslator } from '../i18n/messages.ts'
+import { en } from '../i18n/en.ts'
 
 type QuantityDirection = -1 | 1
+const translate = createTranslator(en, 'en')
 
 type QuantityStepperProps = {
   quantity: number
   cardLabel: string
+  groupLabel?: string
   decreaseLabel?: string
   increaseLabel?: string
   disabled?: boolean
@@ -16,19 +20,24 @@ type QuantityStepperProps = {
 export default function QuantityStepper({
   quantity,
   cardLabel,
+  groupLabel,
   decreaseLabel,
   increaseLabel,
   disabled = false,
   onStep,
 }: QuantityStepperProps) {
   return (
-    <div className="join join-sm" role="group" aria-label={`${cardLabel} copy count`}>
+    <div
+      className="join join-sm"
+      role="group"
+      aria-label={groupLabel ?? translate('quantityStepper.group', { card: cardLabel })}
+    >
       <button
         className="btn join-item h-11 min-h-11"
         type="button"
         disabled={disabled}
-        aria-label={decreaseLabel ?? `Decrease ${cardLabel} copies`}
-        title={decreaseLabel ?? `Decrease ${cardLabel} copies`}
+        aria-label={decreaseLabel ?? translate('quantityStepper.decrease', { card: cardLabel })}
+        title={decreaseLabel ?? translate('quantityStepper.decrease', { card: cardLabel })}
         onClick={() => onStep(-1)}
       >
         −
@@ -43,8 +52,8 @@ export default function QuantityStepper({
         className="btn join-item h-11 min-h-11"
         type="button"
         disabled={disabled}
-        aria-label={increaseLabel ?? `Increase ${cardLabel} copies`}
-        title={increaseLabel ?? `Increase ${cardLabel} copies`}
+        aria-label={increaseLabel ?? translate('quantityStepper.increase', { card: cardLabel })}
+        title={increaseLabel ?? translate('quantityStepper.increase', { card: cardLabel })}
         onClick={() => onStep(1)}
       >
         +

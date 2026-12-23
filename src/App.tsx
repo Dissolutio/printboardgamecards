@@ -280,17 +280,6 @@ function App() {
     setSelectedId(cardId)
     setErrors({ front: undefined, back: undefined })
   }
-  async function handleConfirmedCardDelete(cardId: string) {
-    const confirmed = await confirm({
-      title: translate('cardEditor.delete.title'),
-      message: translate('cardEditor.delete.message'),
-      confirmLabel: translate('cardEditor.delete.confirm'),
-      destructive: true,
-    })
-    if (!confirmed) return
-    handleDeleteCard(cardId)
-    setCardEditorOpen(false)
-  }
   const pageCount =
     exportMode === 'PRINT_GLUE'
       ? layoutPrintAndGlue(cards, tightGrid).length
@@ -736,7 +725,7 @@ function App() {
         initialSide={initialEditorSide}
         onSelect={selectCard}
         onBleedModeChange={handleBleedModeChange}
-        onDelete={(cardId) => void handleConfirmedCardDelete(cardId)}
+        onDelete={handleDeleteCard}
       />
 
       <input

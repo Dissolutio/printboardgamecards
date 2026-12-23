@@ -21,6 +21,18 @@ function makeCard(id: string, backSrc = 'back.png'): Card {
   }
 }
 
+function makeEmptyCard(id: string): Card {
+  return {
+    ...makeCard(id, undefined),
+    frontSrc: undefined,
+    frontCrop: undefined,
+    frontProcessedSrc: undefined,
+    backSrc: undefined,
+    backCrop: undefined,
+    backProcessedSrc: undefined,
+  }
+}
+
 function renderDialog(
   cards: Card[],
   selectedId: string,
@@ -71,8 +83,9 @@ describe('CardEditorDialog', () => {
     expect(markup).toContain('role="tab"')
     expect(markup).toContain('aria-selected="true"')
     expect(markup).toContain('aria-selected="false"')
-    expect(markup).toContain('>Front</button>')
-    expect(markup).toContain('>Back</button>')
+    expect(markup).toContain('1. Front')
+    expect(markup).toContain('2. Back')
+    expect(markup).toContain('done')
     expect(markup).not.toContain('This back is used on')
     expect(cards).toEqual(before)
   })
@@ -138,8 +151,35 @@ describe('CardEditorDialog', () => {
     expect(markup).toContain('aria-label="Next card"')
     expect(markup).toContain('>Duplicate card</button>')
     expect(markup).toContain('>Delete card</button>')
-    expect(markup).toContain('>Done</button>')
+    expect(markup).toContain('>Next: back</button>')
+    expect(markup).toContain('>Copies</span>')
     expect(markup).toContain('aria-label="Close"')
+  })
+
+  it('offers picture and plain-color actions for an empty side', () => {
+    const markup = renderDialog([makeEmptyCard('card-1')], 'card-1')
+
+    expect(markup).toContain('Choose front picture')
+    expect(markup).toContain('Use a plain color')
+    expect(markup).toContain('aria-label="Choose front picture"')
+    expect(markup).toContain('aria-selected="true"')
+  })
+
+  it('keeps advanced crop and bleed controls behind More', () => {
+    const markup = renderDialog([makeCard('card-1')], 'card-1')
+
+    expect(markup).toContain('>More</summary>')
+    expect(markup).toContain('>Fit</button>')
+    expect(markup).toContain('>Fill card</button>')
+    expect(markup).toContain('This crop is below 200 DPI and may print blurry.')
+    expect(markup).toContain('Dashes show the cut line.')
+    expect(markup).not.toMatch(/<details[^>]* open="">/)
+
+    const sharpMarkup = renderDialog(
+      [{ ...makeCard('sharp-card'), frontCrop: { x: 0, y: 0, width: 600, height: 840 } }],
+      'sharp-card',
+    )
+    expect(sharpMarkup).toContain('>Sharp enough</span>')
   })
 })
 
