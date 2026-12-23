@@ -13,6 +13,7 @@ import CalibrationDoc from './pdf/CalibrationDoc.tsx'
 import { useCards } from './hooks/useCards.ts'
 import { prepareSideCrop, useProjectIo } from './hooks/useProjectIo.tsx'
 import { usePrinterProfiles } from './hooks/usePrinterProfiles.ts'
+import { recordPrintedSheet } from './lib/calibrationWizard.ts'
 import { usePrintMode } from './hooks/usePrintMode.ts'
 import {
   useSettings,
@@ -642,6 +643,7 @@ function App() {
         calibrationSheet,
         `printboard-calibration-${nextPaperName.toLowerCase()}.pdf`,
       )
+      recordPrintedSheet({ profile: activeProfile, paper, card: cardSize })
     } catch {
       setAdjustPdfSheetError(translate('adjustPdf.calibration.error'))
     } finally {

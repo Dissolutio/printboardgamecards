@@ -13,6 +13,10 @@ import {
   savePrinterProfiles,
   selectProfile,
   updateActiveOffsets,
+  isCalibrated,
+  saveCalibratedProfile,
+  markActiveCalibrated,
+  resetActiveCalibration,
 } from './printerProfiles.ts'
 import { CALIBRATION_STORAGE_KEY } from './calibration.ts'
 import {
@@ -286,5 +290,51 @@ describe('duplex calibration exports', () => {
     expect(original.back).toEqual(zeroOffset.back)
     expect(calibrated.back[0].x - original.back[0].x).toBeCloseTo(-mmToPt(profile.offsetXmm))
     expect(calibrated.back[0].y - original.back[0].y).toBeCloseTo(mmToPt(profile.offsetYmm))
+  })
+})
+
+describe('calibrated printers', () => {
+  const profile = { id: 'a', name: 'A', offsetXmm: 0, offsetYmm: 0 }
+  const value = { profiles: [profile], activeId: 'a' }
+
+  it('knows old and new calibrated profiles', () => {
+    expect(isCalibrated(profile)).toBe(false)
+    expect(isCalibrated({ ...profile, offsetYmm: 0.2 })).toBe(true)
+    expect(isCalibrated({ ...profile, calibratedAt: 1 })).toBe(true)
+  })
+
+  it('saves over a printer or adds a new one with the total offsets', () => {
+    const offsets = { offsetXmm: 0, offsetYmm: 0 }
+    const replaced = saveCalibratedProfile(value, {
+      targetId: 'a',
+      name: 'Home',
+      offsets,
+      calibratedAt: 5,
+    })
+    expect(replaced.profiles).toEqual([{ ...profile, name: 'Home', calibratedAt: 5 }])
+    const added = saveCalibratedProfile(value, {
+      targetId: null,
+      name: 'Office',
+      offsets: { offsetXmm: 1, offsetYmm: -1 },
+      calibratedAt: 6,
+    })
+    expect(added.profiles[0]).toEqual(profile)
+    expect(added.profiles[1]).toMatchObject({ name: 'Office', offsetXmm: 1, calibratedAt: 6 })
+    expect(added.activeId).toBe(added.profiles[1].id)
+  })
+
+  it('keeps the calibration time in storage and removes it on reset', () => {
+    let stored = JSON.stringify({ version: 1, activeId: 'a', profiles: [profile] })
+    vi.stubGlobal('localStorage', {
+      getItem: () => stored,
+      setItem: (_key: string, next: string) => {
+        stored = next
+      },
+    })
+    expect(isCalibrated(loadPrinterProfiles().profiles[0])).toBe(false)
+    savePrinterProfiles(markActiveCalibrated(value, 7))
+    expect(loadPrinterProfiles().profiles[0].calibratedAt).toBe(7)
+    expect(isCalibrated(resetActiveCalibration(markActiveCalibrated(value, 7)).profiles[0])).toBe(false)
+    vi.unstubAllGlobals()
   })
 })

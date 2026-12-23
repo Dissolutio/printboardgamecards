@@ -11,6 +11,8 @@ export type PrinterProfile = {
   name: string
   offsetXmm: number
   offsetYmm: number
+  /** Time of the last calibration. Older saved profiles do not have it. */
+  calibratedAt?: number
 }
 
 export type PrinterProfiles = {
@@ -22,7 +24,7 @@ export type ExportKind = 'ORIGINAL' | 'CALIBRATED'
 
 export const PRINTER_PROFILES_STORAGE_KEY = 'printboardgamecards.printerProfiles'
 
-const MAX_PROFILES = 10
+export const MAX_PROFILES = 10
 const DEFAULT_PROFILE: PrinterProfile = {
   id: 'my-printer',
   name: 'My printer',
@@ -116,8 +118,10 @@ export function loadPrinterProfiles(): PrinterProfiles {
         }
       }
       usedIds.add(id)
+      const { calibratedAt, ...rest } = profile
       return {
-        ...profile,
+        ...rest,
+        ...(Number.isFinite(calibratedAt) ? { calibratedAt } : {}),
         id,
         name: sanitizeProfileName(profile.name),
         ...clampCalibration(profile),
@@ -225,6 +229,64 @@ export function updateActiveOffsets(
       profile.id === value.activeId ? { ...profile, ...clamped } : profile,
     ),
   }
+}
+
+/** True when the user calibrated this printer, even if it needs no correction. */
+export function isCalibrated(profile: PrinterProfile): boolean {
+  return profile.calibratedAt !== undefined || hasCalibration(profile)
+}
+
+export function markActiveCalibrated(
+  value: PrinterProfiles,
+  calibratedAt: number,
+): PrinterProfiles {
+  return {
+    ...value,
+    profiles: value.profiles.map((profile) =>
+      profile.id === value.activeId ? { ...profile, calibratedAt } : profile,
+    ),
+  }
+}
+
+export function resetActiveCalibration(value: PrinterProfiles): PrinterProfiles {
+  return {
+    ...value,
+    profiles: value.profiles.map((profile) =>
+      profile.id === value.activeId
+        ? { id: profile.id, name: profile.name, offsetXmm: 0, offsetYmm: 0 }
+        : profile,
+    ),
+  }
+}
+
+/**
+ * Stores a finished calibration and selects that printer. `offsets` is the total
+ * correction. It replaces the old correction of the target printer. A `targetId`
+ * of null creates a new printer. Returns the input when no printer can be added.
+ */
+export function saveCalibratedProfile(
+  value: PrinterProfiles,
+  {
+    targetId,
+    name,
+    offsets,
+    calibratedAt,
+  }: {
+    targetId: string | null
+    name: string
+    offsets: CalibrationMm
+    calibratedAt: number
+  },
+): PrinterProfiles {
+  let next: PrinterProfiles
+  if (targetId === null) {
+    next = addProfile(value, name)
+    if (next === value) return value
+  } else {
+    if (!value.profiles.some(({ id }) => id === targetId)) return value
+    next = renameProfile(selectProfile(value, targetId), targetId, name)
+  }
+  return markActiveCalibrated(updateActiveOffsets(next, offsets), calibratedAt)
 }
 
 export function profileFilenameSlug(name: string): string {

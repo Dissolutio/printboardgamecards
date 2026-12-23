@@ -19,7 +19,10 @@ import {
   deleteProfile,
   exportCalibrationPt,
   loadPrinterProfiles,
+  markActiveCalibrated,
   renameProfile,
+  resetActiveCalibration,
+  saveCalibratedProfile,
   savePrinterProfiles,
   selectProfile,
   updateActiveOffsets,
@@ -30,7 +33,6 @@ import { calculateGrid, PAPER, type Size } from '../lib/geometry.ts'
 type PaperName = keyof typeof PAPER
 type Grid = ReturnType<typeof calculateGrid>
 
-const ZERO_CALIBRATION_MM: CalibrationMm = { offsetXmm: 0, offsetYmm: 0 }
 const measurementLocale = new Intl.NumberFormat().resolvedOptions().locale
 
 export function usePrinterProfiles({
@@ -126,8 +128,26 @@ export function usePrinterProfiles({
   }
 
   function resetCalibration() {
-    persistActiveCalibration(ZERO_CALIBRATION_MM)
+    persistPrinterProfiles(resetActiveCalibration(printerProfiles))
+    setCalibrationDraft({ offsetXmm: '0.00', offsetYmm: '0.00' })
     setCalibrationUpdated(false)
+  }
+
+  function saveCalibratedPrinter(target: {
+    targetId: string | null
+    name: string
+    offsets: CalibrationMm
+  }) {
+    const nextProfiles = saveCalibratedProfile(printerProfiles, {
+      ...target,
+      calibratedAt: Date.now(),
+    })
+    if (nextProfiles === printerProfiles) return
+    persistPrinterProfiles(nextProfiles)
+    syncCalibrationDraft(
+      nextProfiles.profiles.find(({ id }) => id === nextProfiles.activeId) ??
+        nextProfiles.profiles[0],
+    )
   }
 
   function applyObservedCorrection() {
@@ -151,7 +171,15 @@ export function usePrinterProfiles({
         calibrationFromObserved(observationX, observationY),
       ),
     )
-    persistActiveCalibration(nextCalibration)
+    const corrected = markActiveCalibrated(
+      updateActiveOffsets(printerProfiles, nextCalibration),
+      Date.now(),
+    )
+    persistPrinterProfiles(corrected)
+    syncCalibrationDraft(
+      corrected.profiles.find(({ id }) => id === corrected.activeId) ??
+        corrected.profiles[0],
+    )
     setObservedXmm('')
     setObservedYmm('')
     setCalibrationUpdated(true)
@@ -226,6 +254,7 @@ export function usePrinterProfiles({
     rulerEstimate,
     commitCalibrationAxis,
     resetCalibration,
+    saveCalibratedPrinter,
     applyObservedCorrection,
     handleSelectPrinter,
     handleAddPrinter,
