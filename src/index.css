@@ -249,6 +249,85 @@ a:hover {
   background: var(--panel-background);
 }
 
+.print-dialog-panel {
+  height: min(810px, 90vh);
+}
+
+@media (min-width: 700px) {
+  .print-dialog-panel {
+    width: min(1060px, calc(100vw - 32px));
+    max-width: 1060px;
+  }
+
+  .print-dialog-panel > header {
+    min-height: 48px;
+    padding-block: 4px;
+  }
+
+  .print-dialog-panel > header > button {
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+  }
+
+  .print-dialog-panel > footer {
+    padding: 8px 16px;
+  }
+
+  .print-dialog-panel > footer .btn {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .print-dialog-progress {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+}
+
+.print-dialog-body {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+
+.print-dialog-export-actions {
+  align-items: flex-end;
+}
+
+@media (max-width: 699px) {
+  .print-dialog-panel {
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+
+  .print-dialog-panel > header {
+    position: relative;
+    min-height: 60px;
+    justify-content: center;
+    padding: 8px 60px;
+  }
+
+  .print-dialog-panel > header h2 {
+    text-align: center;
+  }
+
+  .print-dialog-panel > header > button {
+    position: absolute;
+    left: 8px;
+  }
+
+  .print-dialog-export-actions {
+    align-items: stretch;
+  }
+
+  .print-dialog-export-actions > button {
+    width: 100%;
+  }
+}
+
 .starter-preview {
   display: grid;
   min-height: 220px;

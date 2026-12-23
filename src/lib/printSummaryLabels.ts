@@ -1,4 +1,6 @@
 import { formatNumber } from '../i18n/numbers.ts'
+import { createTranslator } from '../i18n/messages.ts'
+import { en } from '../i18n/en.ts'
 import type { ModeSummary } from './printSummary.ts'
 
 type EnglishPlural = 'one' | 'other'
@@ -94,6 +96,17 @@ export function printSummaryLabels(
       count: secondCount,
     }),
   }
+}
+
+export function printCapacityLabel(
+  summary: ModeSummary,
+  locale: string,
+): string {
+  const translate = createTranslator(en, locale)
+  const kind = summary.mode === 'ONE_SIDE_GLUE' ? 'sides' : 'cards'
+  return translate(`printSummary.capacity.${kind}`, {
+    count: summary.cardsPerPage,
+  })
 }
 
 export function cardCollectionLabel(

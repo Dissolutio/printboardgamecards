@@ -175,6 +175,7 @@ describe('previewPages', () => {
         width: placement.width,
         height: placement.height,
         side: placement.side.toUpperCase(),
+        paintedBleed: placement.paintedBleed,
       })),
     )
   })
@@ -206,6 +207,29 @@ describe('previewPages', () => {
 
   it('returns no pages for an empty deck', () => {
     expect(previewPages(input('POKER', 'LETTER', 'TWO_SIDES_MACHINE', []))).toEqual([])
+  })
+
+  it.each(['LETTER', 'A4'] as const)(
+    'creates one preview drawing per PDF page on %s paper',
+    (paperName) => {
+      const cards = [makeCard('poker', 54)]
+      for (const mode of ['ONE_SIDE_GLUE', 'TWO_SIDES_HAND'] as const) {
+        const printInput = input('POKER', paperName, mode, cards)
+        const summary = summarizePrint(printInput)
+        expect(previewPages(printInput)).toHaveLength(summary.pages)
+      }
+    },
+  )
+
+  it('creates 28 two-sided drawings for 54 cards on Letter paper', () => {
+    const printInput = input(
+      'POKER',
+      'LETTER',
+      'TWO_SIDES_HAND',
+      [makeCard('poker', 54)],
+    )
+    expect(summarizePrint(printInput).pages).toBe(28)
+    expect(previewPages(printInput)).toHaveLength(28)
   })
 })
 

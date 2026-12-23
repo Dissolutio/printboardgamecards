@@ -44,6 +44,7 @@ export type PreviewPlacement = {
   width: number
   height: number
   side: 'FRONT' | 'BACK'
+  paintedBleed?: number
 }
 
 export type PreviewPage = {
@@ -83,7 +84,10 @@ function makeCardNumbersById(placements: Placement[]): Map<string, number[]> {
 
 function makePreviewPage(
   pageNumber: number,
-  placements: Array<Placement & { side?: 'front' | 'back' }>,
+  placements: Array<Placement & {
+    side?: 'front' | 'back'
+    paintedBleed?: number
+  }>,
   numbersById: Map<string, number[]>,
   occurrencesBySide: Record<'FRONT' | 'BACK', Map<string, number>>,
   defaultSide: 'FRONT' | 'BACK' = 'FRONT',
@@ -104,6 +108,9 @@ function makePreviewPage(
       width: placement.width,
       height: placement.height,
       side,
+      ...(placement.paintedBleed !== undefined
+        ? { paintedBleed: placement.paintedBleed }
+        : {}),
     }
   })
 

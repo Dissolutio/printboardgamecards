@@ -19,6 +19,12 @@ type PrintSettingsPanelProps = {
   loadingProject: boolean
   onPrintModeChange: (value: PrintMode) => void
   onPieceOrientationChange: (value: string) => void
+  showCutChoice?: boolean
+  showOrientation?: boolean
+  conciseModeLine?: boolean
+  handCutFirst?: boolean
+  largeChoices?: boolean
+  className?: string
 }
 
 const PRINT_MODES: Array<{
@@ -40,6 +46,12 @@ export default function PrintSettingsPanel({
   loadingProject,
   onPrintModeChange,
   onPieceOrientationChange,
+  showCutChoice = true,
+  showOrientation = true,
+  conciseModeLine = false,
+  handCutFirst = false,
+  largeChoices = false,
+  className,
 }: PrintSettingsPanelProps) {
   const locale = new Intl.NumberFormat().resolvedOptions().locale
   const autoOrientation = autoSummary.rotated ? 'Landscape' : 'Portrait'
@@ -48,22 +60,56 @@ export default function PrintSettingsPanel({
     orientation: autoOrientation,
     count: autoCardsPerPage,
   })
+  const modes = handCutFirst
+    ? [PRINT_MODES[1], PRINT_MODES[0], PRINT_MODES[2]]
+    : PRINT_MODES
 
   return (
-    <section className="space-y-4 rounded-[14px] border border-base-300 bg-base-100 p-5">
+    <section className={className ?? 'space-y-4 rounded-[14px] border border-base-300 bg-base-100 p-5'}>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="mb-1 text-sm text-base-content/70">
-          {translate('deck.print.cutChoice')}
-        </legend>
-        {PRINT_MODES.map(({ value, labelKey }) => {
+        {showCutChoice && (
+          <legend className="mb-1 text-sm text-base-content/70">
+            {translate('deck.print.cutChoice')}
+          </legend>
+        )}
+        {modes.map(({ value, labelKey }) => {
           const unavailable = value === 'TWO_SIDES_MACHINE'
+          const summary = summaries[value]
+          const cardsPerSide =
+            value === 'ONE_SIDE_GLUE'
+              ? summary.cardsPerPage / 2
+              : summary.cardsPerPage
           const modeLine = unavailable
             ? translate('deck.print.comingLater')
-            : printSummaryLabels(summaries[value], cardCount, locale).modeLine
+            : conciseModeLine
+              ? translate(
+                  value === 'ONE_SIDE_GLUE'
+                    ? 'print.choice.glue'
+                    : 'print.choice.hand',
+                  {
+                    count: summary.sheets,
+                    cards: formatNumber(cardsPerSide, locale),
+                    sheetUnit: translate(
+                      summary.sheets === 1
+                        ? 'print.unit.sheet'
+                        : 'print.unit.sheets',
+                    ),
+                    cardUnit: translate(
+                      cardsPerSide === 1
+                        ? 'print.unit.card'
+                        : 'print.unit.cards',
+                    ),
+                  },
+                )
+              : printSummaryLabels(summaries[value], cardCount, locale).modeLine
           return (
             <label
               key={value}
-              className={`flex min-h-11 items-start gap-2.5 rounded-[10px] border p-2.5 ${
+              className={`flex gap-2.5 rounded-[10px] border ${
+                largeChoices
+                  ? 'min-h-[100px] items-center p-4 md:min-h-16 md:p-3'
+                  : 'min-h-11 items-start p-2.5'
+              } ${
                 unavailable ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
               } ${
                 printMode === value
@@ -72,7 +118,9 @@ export default function PrintSettingsPanel({
               }`}
             >
               <input
-                className="radio radio-secondary mt-0.5 shrink-0"
+                className={`radio radio-secondary shrink-0 ${
+                  largeChoices ? '' : 'mt-0.5'
+                }`}
                 type="radio"
                 name="print-mode"
                 value={value}
@@ -91,7 +139,7 @@ export default function PrintSettingsPanel({
         })}
       </fieldset>
 
-      {printMode === 'ONE_SIDE_GLUE' && (
+      {showOrientation && printMode === 'ONE_SIDE_GLUE' && (
         <>
           <label className="form-control">
             <span className="label-text mb-1">{translate('deck.print.orientation')}</span>

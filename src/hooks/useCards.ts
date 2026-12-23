@@ -69,6 +69,7 @@ export function useCards({
   settings,
   restoreSettings,
   isHistoryBusy,
+  onHistoryRestore,
   showUndoToast,
 }: {
   appliedPreset: MutableRefObject<PresetName>
@@ -80,6 +81,7 @@ export function useCards({
   settings: HistorySettings
   restoreSettings: (settings: HistorySettings) => void
   isHistoryBusy: () => boolean
+  onHistoryRestore: () => void
   showUndoToast: (
     key:
       | 'undo.toast.cardDeleted'
@@ -220,6 +222,7 @@ export function useCards({
         : redoHistory(previousHistory)
     if (nextHistory === previousHistory) return
 
+    onHistoryRestore()
     const selected =
       direction === 'undo'
         ? beforeSelectionBySnapshot.current.get(previousHistory.present)
