@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   createProjectStore,
+  MissingImageError,
   type ProjectStoreStorage,
 } from './projectStore.ts'
 import type { ProjectFile, ProjectSettings } from './project.ts'
@@ -167,4 +168,38 @@ describe('project store', () => {
     expect(storage.project).toBeUndefined()
     expect(storage.images.size).toBe(0)
   })
+
+  it('does not read or hash an unchanged image again', async () => {
+    const { storage, store } = createTestStore()
+    const project = createProject([['blob:first']])
+    const resolveImage = vi.fn(async () => new Blob(['shared']))
+
+    await store.saveProject(project, resolveImage)
+    await store.saveProject(project, resolveImage)
+
+    expect(resolveImage).toHaveBeenCalledTimes(1)
+    expect(storage.images.size).toBe(1)
+  })
+
+  it('writes an image again when storage lost it', async () => {
+    const storage = createMemoryStorage()
+    const write = storage.writeProject
+    storage.writeProject = async (value, images, referenced) => {
+      for (const hash of referenced) {
+        if (!images.has(hash) && !storage.images.has(hash)) throw new MissingImageError()
+      }
+      await write(value, images, referenced)
+    }
+    const { store } = createTestStore(storage)
+    const project = createProject([['blob:first']])
+    const resolveImage = vi.fn(async () => new Blob(['shared']))
+
+    await store.saveProject(project, resolveImage)
+    storage.images.clear()
+    await store.saveProject(project, resolveImage)
+
+    expect(storage.images.size).toBe(1)
+    expect(resolveImage).toHaveBeenCalledTimes(2)
+  })
+
 })

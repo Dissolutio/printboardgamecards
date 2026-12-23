@@ -13,6 +13,13 @@ import CardFace from './CardFace.tsx'
 const translate = createTranslator(en, 'en')
 const GRID_GAP = 6
 
+/** A restored picture that is not made yet. */
+function isWaiting(card: Card, side: CardSide): boolean {
+  return side === 'front'
+    ? Boolean(card.frontSrc && card.frontCrop && !card.frontProcessedSrc)
+    : Boolean(card.backSrc && card.backCrop && !card.backProcessedSrc)
+}
+
 type CardListProps = {
   cards: Card[]
   cardSize: Size
@@ -24,6 +31,8 @@ type CardListProps = {
   /** The chosen card ids in selection mode. Undefined outside selection mode. */
   selection?: ReadonlySet<string>
   highlightIds?: ReadonlySet<string>
+  /** Saved pictures are still being made again. */
+  restoring?: boolean
   onToggle?: (cardId: string) => void
   onLongPress?: (cardId: string) => void
 }
@@ -38,6 +47,7 @@ export default function CardList({
   onStartStarterDeck,
   selection,
   highlightIds,
+  restoring = false,
   onToggle,
   onLongPress,
 }: CardListProps) {
@@ -169,14 +179,21 @@ export default function CardList({
                     checked ? 'scale-[0.92] brightness-75' : ''
                   }`}
                 >
-                  <CardFace
-                    card={card}
-                    side={side}
-                    cardSize={cardSize}
-                    showBleedRing={card.bleedMode === 'COLOR'}
-                    className="h-full w-full"
-                    alt={label}
-                  />
+                  {restoring && isWaiting(card, side) ? (
+                    <span
+                      data-picture-waiting
+                      className="block h-full w-full bg-[#2c3547] motion-safe:animate-pulse"
+                    />
+                  ) : (
+                    <CardFace
+                      card={card}
+                      side={side}
+                      cardSize={cardSize}
+                      showBleedRing={card.bleedMode === 'COLOR'}
+                      className="h-full w-full"
+                      alt={label}
+                    />
+                  )}
                 </span>
                 {checked && (
                   <span

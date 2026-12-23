@@ -7,6 +7,8 @@ import DeckMenu from './DeckMenu.tsx'
 const translate = createTranslator(en, 'en')
 
 type DeckHeaderProps = {
+  saved?: boolean
+  printDisabled?: boolean
   projectName: string
   cardCount: number
   sheets: number
@@ -60,6 +62,8 @@ function SideSwitch({
 }
 
 export default function DeckHeader({
+  saved = false,
+  printDisabled = false,
   projectName,
   cardCount,
   sheets,
@@ -116,8 +120,9 @@ export default function DeckHeader({
           value={projectName}
           onChange={handleNameChange}
         />
-        <span className="text-[13px] leading-4 text-[#a3adc2]">
-          {translate('deck.header.count', { count: cardCount })}
+        <span className="flex min-w-0 gap-2 text-[13px] leading-4 text-[#a3adc2]">
+          <span className="shrink-0">{translate('deck.header.count', { count: cardCount })}</span>
+          {saved && <span className="truncate text-[#7ee2a8]">{translate('autosave.saved')}</span>}
         </span>
       </div>
       <div className="hidden min-[700px]:block min-[1000px]:absolute min-[1000px]:left-1/2 min-[1000px]:top-1/2 min-[1000px]:-translate-x-1/2 min-[1000px]:-translate-y-1/2">
@@ -174,7 +179,7 @@ export default function DeckHeader({
         aria-label={translate('deck.print.open')}
         className="btn btn-primary hidden min-h-11 shrink-0 px-4 min-[700px]:inline-flex"
         type="button"
-        disabled={sheets === 0 || disabled}
+        disabled={sheets === 0 || disabled || printDisabled}
         onClick={onOpenPrint}
       >
         <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">

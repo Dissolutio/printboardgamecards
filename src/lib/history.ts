@@ -1,5 +1,7 @@
 import type { PieceOrientation } from './geometry.ts'
 import type { Card } from '../types.ts'
+import type { SavedPrintMode } from './printMode.ts'
+import { fillCards, type CropRender } from './savedDeck.ts'
 import { objectUrls } from './cardOps.ts'
 import { CARD_PRESETS, PAPER } from './geometry.ts'
 
@@ -7,6 +9,7 @@ export type HistorySettings = {
   presetName: keyof typeof CARD_PRESETS
   paperName: keyof typeof PAPER
   exportMode: 'PRINT_GLUE' | 'DUPLEX'
+  printMode?: SavedPrintMode
   pieceOrientation: PieceOrientation
 }
 
@@ -196,5 +199,22 @@ export function replacePresent(
   return {
     ...history,
     present: withSharedCards(history.present, snapshot),
+  }
+}
+
+/**
+ * Adds a picture that was made again after a restore to every step, so that
+ * undo and redo do not lose it. This is not an edit.
+ */
+export function fillHistory(history: History, render: CropRender, url: string): History {
+  const fill = (snapshot: HistorySnapshot) => {
+    const cards = fillCards(snapshot.cards, render, url)
+    return cards === snapshot.cards ? snapshot : { ...snapshot, cards }
+  }
+  return {
+    ...history,
+    past: history.past.map(fill),
+    present: fill(history.present),
+    future: history.future.map(fill),
   }
 }

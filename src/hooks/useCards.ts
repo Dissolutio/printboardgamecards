@@ -39,6 +39,7 @@ import {
 import {
   commit as commitHistory,
   createHistory,
+  fillHistory,
   redo as redoHistory,
   releasedHistoryUrls,
   replacePresent,
@@ -48,6 +49,7 @@ import {
   type History,
   type HistorySettings,
 } from '../lib/history.ts'
+import type { CropRender } from '../lib/savedDeck.ts'
 import type { Card, CardSide, PixelCropRect } from '../types.ts'
 import type { ConfirmOptions } from '../components/useConfirm.tsx'
 
@@ -216,6 +218,48 @@ export function useCards({
     settingsRef.current = nextSettings
     cardsRef.current = nextCards
     setCards(nextCards)
+  }
+
+  /** Puts a saved deck on the screen. It is the start of history. */
+  function resetDeck(nextCards: Card[], nextSettings: HistorySettings) {
+    const previous = [
+      ...cardsRef.current.flatMap(objectUrls),
+      ...retainedUrls(historyRef.current),
+    ]
+    const nextHistory = createHistory({ cards: nextCards, settings: nextSettings })
+    historyRef.current = nextHistory
+    setHistory(nextHistory)
+    cardsRef.current = nextCards
+    setCards(nextCards)
+    settingsRef.current = nextSettings
+    cardOperationTokens.current.clear()
+    setSelectedId(nextCards[0]?.id ?? '')
+    setErrors({ front: undefined, back: undefined })
+    revokeUnusedUrls(previous, nextCards, nextHistory)
+  }
+
+  /** Adds a restored picture everywhere it belongs. This is not an edit. */
+  function fillRestoredPicture(render: CropRender, blob: Blob) {
+    const url = URL.createObjectURL(blob)
+    const previousHistory = historyRef.current
+    const nextHistory = fillHistory(previousHistory, render, url)
+    const nextCards = nextHistory.present.cards
+    // Keep the selection that belongs to each step.
+    for (const [from, to] of [
+      [previousHistory.present, nextHistory.present],
+      ...previousHistory.past.map((step, index) => [step, nextHistory.past[index]!]),
+      ...previousHistory.future.map((step, index) => [step, nextHistory.future[index]!]),
+    ] as [History['present'], History['present']][]) {
+      for (const map of [beforeSelectionBySnapshot.current, afterSelectionBySnapshot.current]) {
+        const selection = map.get(from)
+        if (selection !== undefined) map.set(to, selection)
+      }
+    }
+    historyRef.current = nextHistory
+    setHistory(nextHistory)
+    cardsRef.current = nextCards
+    setCards(nextCards)
+    revokeUnusedUrls([url], nextCards, nextHistory)
   }
 
   function releaseUnusedUrls(candidates: string[], remainingCards: Card[]) {
@@ -664,6 +708,8 @@ export function useCards({
     setErrors,
     replaceCards,
     releaseUnusedUrls,
+    resetDeck,
+    fillRestoredPicture,
     commitSettings,
     undo: () => restoreHistory('undo'),
     redo: () => restoreHistory('redo'),

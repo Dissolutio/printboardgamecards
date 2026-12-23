@@ -29,6 +29,7 @@ import { recordPrintedSheet } from '../lib/calibrationWizard.ts'
 import { getImageType } from '../lib/imageType.ts'
 import { loadImageSize, renderCrop } from '../lib/renderCrop.ts'
 import { parseProject, serializeProject } from '../lib/project.ts'
+import { printModeFor, type SavedPrintMode } from '../lib/printMode.ts'
 import { findDisallowedSources } from '../lib/sourcePolicy.ts'
 import { isSvgUrl } from '../lib/vectorSource.ts'
 import { BACK_DESIGNS, BACK_PALETTES, backSvgToDataUrl, generateBackSvg } from '../lib/backDesigns.ts'
@@ -156,7 +157,9 @@ type UseProjectIoOptions = {
   paperName: PaperName
   setPaperName: Setter<PaperName>
   exportMode: ExportMode
-  setExportMode: Setter<ExportMode>
+  printMode: SavedPrintMode
+  setPrintMode: Setter<SavedPrintMode>
+  deckName: string
   pieceOrientation: PieceOrientation
   setPieceOrientation: Setter<PieceOrientation>
   appliedPreset: MutableRefObject<PresetName>
@@ -168,7 +171,7 @@ type UseProjectIoOptions = {
   setIsExporting: Setter<boolean>
   setIsChangingPreset: Setter<boolean>
   confirm: ConfirmAction
-  onProjectOpened: () => void
+  onProjectOpened: (deckName: string | undefined) => void
   onStarterDeckCreated: () => void
   pageCount: number
   paper: Size
@@ -193,7 +196,9 @@ export function useProjectIo(options: UseProjectIoOptions) {
     paperName,
     setPaperName,
     exportMode,
-    setExportMode,
+    printMode,
+    setPrintMode,
+    deckName,
     pieceOrientation,
     setPieceOrientation,
     appliedPreset: appliedPresetRef,
@@ -257,10 +262,11 @@ export function useProjectIo(options: UseProjectIoOptions) {
         presetName,
         paperName,
         exportMode,
+        printMode,
         pieceOrientation,
       }
       const projectBlob = new Blob(
-        [serializeProject(projectSettings, projectCards)],
+        [serializeProject(projectSettings, projectCards, deckName)],
         { type: 'application/json' },
       )
       downloadBlob(projectBlob, PROJECT_FILENAME)
@@ -395,17 +401,18 @@ export function useProjectIo(options: UseProjectIoOptions) {
       for (const card of originalCards) beginCardOperation(card.id)
       setPresetName(nextSettings.presetName)
       setPaperName(nextSettings.paperName)
-      setExportMode(nextSettings.exportMode)
+      const nextPrintMode = printModeFor(nextSettings.exportMode, nextSettings.printMode)
+      setPrintMode(nextPrintMode)
       setPieceOrientation(nextSettings.pieceOrientation)
       appliedPresetRef.current = nextSettings.presetName
       replaceCards(cardsToApply, {
-        settings: nextSettings,
+        settings: { ...nextSettings, printMode: nextPrintMode },
         label: 'projectOpened',
       })
       setSelectedId(cardsToApply[0].id)
       setErrors({ front: undefined, back: undefined })
       releaseUnusedUrls(originalCards.flatMap(objectUrls), cardsToApply)
-      onProjectOpened()
+      onProjectOpened(parsed.project.deckName)
     } catch (error) {
       generatedUrls.forEach(URL.revokeObjectURL)
       setExportError(

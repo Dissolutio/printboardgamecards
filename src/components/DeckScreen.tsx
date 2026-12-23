@@ -19,6 +19,12 @@ const HIGHLIGHT_MS = 2000
 type FocusTarget = { cardId: string } | 'selectButton'
 
 type DeckScreenProps = {
+  /** The deck on screen is in storage on this device. */
+  saved?: boolean
+  saveFailed?: boolean
+  otherTab?: boolean
+  /** Saved pictures are still being made again. */
+  restoring?: boolean
   deckVersion: number
   onDuplicateCards: (cardIds: ReadonlySet<string>) => string[]
   onDeleteCards: (cardIds: ReadonlySet<string>) => void
@@ -49,6 +55,10 @@ type DeckScreenProps = {
 }
 
 export default function DeckScreen({
+  saved = false,
+  saveFailed = false,
+  otherTab = false,
+  restoring = false,
   deckVersion,
   onDuplicateCards,
   onDeleteCards,
@@ -165,11 +175,13 @@ export default function DeckScreen({
   return (
     <main className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-[#10141c] text-[#e8ecf4]">
       <DeckHeader
+        saved={saved}
         projectName={projectName}
         cardCount={cardCount}
         sheets={summary.sheets}
         side={side}
         disabled={disabled}
+        printDisabled={restoring}
         historyDisabled={historyDisabled}
         canUndo={canUndo}
         canRedo={canRedo}
@@ -190,6 +202,14 @@ export default function DeckScreen({
         selectDisabled={selectDisabled}
         onStartSelecting={() => startSelecting()}
       />
+      {(otherTab || saveFailed) && (
+        <p
+          role="status"
+          className="shrink-0 border-b border-[#2c3547] bg-[#1f2633] px-4 py-1.5 text-center text-[13px] leading-snug text-[#ffd978]"
+        >
+          {translate(otherTab ? 'autosave.otherTab' : 'autosave.failed')}
+        </p>
+      )}
       <div className="flex shrink-0 items-stretch justify-center gap-2 px-4 pt-2 min-[700px]:hidden">
         <div className="min-w-0 flex-1">
           <SideSwitch side={side} onChange={setSide} />
@@ -217,6 +237,7 @@ export default function DeckScreen({
         onStartStarterDeck={onStarterDeck}
         selection={selection.active ? selection.ids : undefined}
         highlightIds={highlightIds}
+        restoring={restoring}
         onToggle={selection.toggle}
         onLongPress={startSelecting}
       />
@@ -225,8 +246,8 @@ export default function DeckScreen({
         <div className={selection.active ? 'invisible' : ''}>
           <DeckFooter
             summary={summary}
-            missingFrontCount={missingFrontCount}
-            disabled={disabled}
+            missingFrontCount={restoring ? 0 : missingFrontCount}
+            disabled={disabled || restoring}
             onPrint={onOpenPrint}
           />
         </div>
