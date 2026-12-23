@@ -103,7 +103,7 @@ export default function PrintSettingsPanel({
                     : 'border-base-300'
                 }`}
               >
-                <label className="flex min-h-[84px] min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-3 pl-4 md:min-h-16 md:pl-3">
+                <label className="flex min-h-[68px] min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-2 pl-3">
                   <input
                     className="radio radio-secondary shrink-0"
                     type="radio"
