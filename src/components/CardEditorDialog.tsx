@@ -25,21 +25,21 @@ export function BackUsePanel({
   onUse: () => void
 }) {
   return (
-    <section className="space-y-3 rounded-xl border border-[#2c3547] bg-[#1f2633] p-4">
+    <section className="back-use-panel space-y-3 rounded-xl border border-[#2c3547] bg-[#1f2633] p-4 max-[699px]:space-y-0">
       {count > 1 && (
         <p className="text-sm">
           {translate('cardEditor.back.count', { count })}
         </p>
       )}
       <button
-        className="btn btn-primary min-h-11 w-full"
+        className="back-use-button btn btn-primary min-h-11 w-full"
         type="button"
         disabled={disabled || !card.backSrc || !card.backCrop || count < 1}
         onClick={onUse}
       >
         {translate('cardEditor.back.useForEveryCard')}
       </button>
-      <p className="text-sm text-[#a3adc2]">
+      <p className="back-use-hint text-sm text-[#a3adc2]">
         {translate('cardEditor.back.hint')}
       </p>
     </section>

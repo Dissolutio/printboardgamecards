@@ -212,7 +212,11 @@ describe('CardEditorDialog', () => {
     expect(markup).toContain('>Fill card</button>')
     expect(markup).toContain('May print blurry.')
     expect(markup).toContain('Dashes show the cut line.')
-    expect(markup).toContain('Close more controls')
+    expect(markup).toContain('class="card-editor-zoom-slider min-h-11 flex-1"')
+    expect(markup).toContain('aria-label="Close more controls"')
+    expect(markup).toContain(
+      'class="btn btn-ghost min-h-11 px-3" aria-label="Close more controls" type="button">×</button>',
+    )
     expect(markup).not.toMatch(/<details[^>]* open="">/)
 
     const sharpMarkup = renderDialog(
@@ -238,5 +242,8 @@ describe('BackUsePanel', () => {
     expect(single).toContain('Other cards keep their own fronts.')
     expect(shared).toContain('>Use this back on every card</button>')
     expect(shared).not.toContain('disabled="">Use this back on every card</button>')
+    expect(shared).toContain('class="back-use-panel')
+    expect(shared).toContain('class="back-use-button')
+    expect(shared).toContain('class="back-use-hint')
   })
 })

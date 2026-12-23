@@ -283,10 +283,11 @@ export function SideCrop({
             </h3>
             <button
               className="btn btn-ghost min-h-11 px-3"
+              aria-label={translate('cardEditor.more.close')}
               type="button"
               onClick={closeMore}
             >
-              {translate('cardEditor.more.close')}
+              ×
             </button>
           </div>
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
@@ -479,7 +480,9 @@ export function SideCrop({
             <>
               <div
                 ref={workspaceRef}
-                className="cropper-workspace relative w-full overflow-hidden rounded-xl border border-[#2c3547] focus:outline focus:outline-2 focus:outline-primary focus:outline-offset-2"
+                className={`cropper-workspace relative w-full overflow-hidden rounded-xl border border-[#2c3547] focus:outline focus:outline-2 focus:outline-primary focus:outline-offset-2 ${
+                  extraControls ? 'cropper-workspace-with-extra-controls' : ''
+                }`}
                 tabIndex={0}
                 onPointerDownCapture={() => workspaceRef.current?.focus({ preventScroll: true })}
                 onKeyDown={handleWorkspaceKeyDown}
@@ -801,7 +804,7 @@ export function SideCrop({
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <span>{translate('cardEditor.zoom')}</span>
             <input
-              className="range range-primary range-sm card-editor-zoom-slider min-h-11 flex-1"
+              className="card-editor-zoom-slider min-h-11 flex-1"
               type="range"
               min={MIN_ZOOM}
               max={MAX_ZOOM}

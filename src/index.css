@@ -89,6 +89,10 @@ a:hover {
   display: none;
 }
 
+.back-use-button {
+  border-color: var(--border-color);
+}
+
 .card-editor-dialog-body {
   display: flex;
   flex-direction: column;
@@ -100,15 +104,15 @@ a:hover {
 }
 
 .card-editor-zoom-slider {
-  height: 24px;
-  min-height: 0;
+  height: 44px;
+  min-height: 44px;
   padding: 0;
   appearance: none;
-  background: transparent;
+  background: transparent !important;
 }
 
 .card-editor-zoom-slider::-webkit-slider-runnable-track {
-  height: 4px;
+  height: 4px !important;
   border-radius: 999px;
   background: linear-gradient(
     to right,
@@ -120,7 +124,7 @@ a:hover {
 }
 
 .card-editor-zoom-slider::-moz-range-track {
-  height: 4px;
+  height: 4px !important;
   border-radius: 999px;
   background: linear-gradient(
     to right,
@@ -132,9 +136,9 @@ a:hover {
 }
 
 .card-editor-zoom-slider::-webkit-slider-thumb {
-  width: 16px;
-  height: 16px;
-  margin-top: -6px;
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
   appearance: none;
   border: 0;
   border-radius: 50%;
@@ -142,8 +146,8 @@ a:hover {
 }
 
 .card-editor-zoom-slider::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   border: 0;
   border-radius: 50%;
   background: #8f7bff;
@@ -152,15 +156,40 @@ a:hover {
 @media (max-width: 699px) {
   .card-editor-dialog {
     max-width: none;
+    height: calc(100dvh - 16px) !important;
+    max-height: calc(100dvh - 16px) !important;
+    margin-block: 8px;
   }
 
   .card-editor-dialog-body {
     padding: 0 16px 8px;
   }
 
+  .back-use-panel {
+    gap: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .back-use-button {
+    border-color: var(--border-color);
+    background: transparent;
+    color: var(--text-color);
+  }
+
+  .back-use-hint {
+    display: none;
+  }
+
   .card-editor-dialog .cropper-workspace {
     height: min(46vh, 400px) !important;
     max-height: 46vh !important;
+  }
+
+  .card-editor-dialog .cropper-workspace-with-extra-controls {
+    height: min(42vh, 360px) !important;
+    max-height: 42vh !important;
   }
 }
 
