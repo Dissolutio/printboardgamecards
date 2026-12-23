@@ -19,6 +19,8 @@ export type History = {
   past: HistorySnapshot[]
   present: HistorySnapshot
   future: HistorySnapshot[]
+  /** Steps removed from the start of past by the size limit. */
+  dropped?: number
   lastCommit?: {
     coalesceKey?: string
     label?: string
@@ -100,7 +102,10 @@ export function commit(
     options.now >= history.lastCommit.now &&
     options.now - history.lastCommit.now <= COALESCE_WINDOW_MS
 
+  const overflows = !coalesces && history.past.length >= MAX_UNDO_STEPS
+
   return {
+    dropped: (history.dropped ?? 0) + (overflows ? 1 : 0),
     past: coalesces
       ? history.past
       : [...history.past, history.present].slice(-MAX_UNDO_STEPS),
@@ -119,6 +124,7 @@ export function undo(history: History): History {
   const present = history.past[history.past.length - 1]
   if (!present) return history
   return {
+    dropped: history.dropped,
     past: history.past.slice(0, -1),
     present,
     future: [history.present, ...history.future],
@@ -129,6 +135,7 @@ export function redo(history: History): History {
   const present = history.future[0]
   if (!present) return history
   return {
+    dropped: history.dropped,
     past: [...history.past, history.present].slice(-MAX_UNDO_STEPS),
     present,
     future: history.future.slice(1),

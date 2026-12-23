@@ -1,26 +1,40 @@
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
   type DragEvent,
   type ReactNode,
+  type TouchEvent,
 } from 'react'
 import type { KeyboardEvent } from 'react'
 import Cropper, { type Area, type MediaSize, type Point } from 'react-easy-crop'
 import CardFace from './CardFace.tsx'
 import type { Size } from '../lib/geometry.ts'
-import { isLowRes } from '../lib/crop.ts'
+import { isLowRes, sameCropRect } from '../lib/crop.ts'
 import { effectiveDpiForSource } from '../lib/vectorSource.ts'
 import { backgroundFor, hasBackground } from '../lib/piece.ts'
 import { centeredMaximumCrop } from '../lib/cropConvert.ts'
+import {
+  cropForMode,
+  framingForCrop,
+  matchingMode,
+  type FramingMode,
+} from '../lib/cropFraming.ts'
+import {
+  endGesture,
+  framingChanged,
+  startGesture,
+  type Framing,
+  type Gesture,
+  type GestureSource,
+} from '../lib/cropGesture.ts'
 import { renderCrop } from '../lib/renderCrop.ts'
-import { shouldCommitCropEvent } from '../lib/cropEvents.ts'
 import type { BleedMode, Card, CardBackground, CardSide, PixelCropRect } from '../types.ts'
 import { createTranslator } from '../i18n/messages.ts'
 import { en } from '../i18n/en.ts'
-import { formatNumber } from '../i18n/numbers.ts'
 import {
   clampZoom,
   COARSE_ZOOM_STEP,
@@ -37,6 +51,15 @@ const zoomControls = [
   { label: 'cardEditor.zoom.inFine', text: '▲', step: FINE_ZOOM_STEP },
   { label: 'cardEditor.zoom.inCoarse', text: '+', step: COARSE_ZOOM_STEP },
 ] as const
+
+export type CropTool = 'size' | 'background' | 'bleed' | 'picture'
+
+const toolLabels = {
+  size: 'cardEditor.tools.size',
+  background: 'cardEditor.tools.background',
+  bleed: 'cardEditor.tools.bleed',
+  picture: 'cardEditor.tools.picture',
+} as const
 
 export type SideCropProps = {
   card: Card
@@ -66,16 +89,23 @@ export type SideCropProps = {
   onBackgroundToggle: (side: CardSide, enabled: boolean) => void
   onBackgroundChange: (side: CardSide, color: string) => void
   showImageActions?: boolean
-  showHeading?: boolean
-  compact?: boolean
-  singleColumn?: boolean
   seedMissingCrop?: boolean
-  extraControls?: ReactNode
-  advancedControls?: ReactNode
+  bleedControls?: ReactNode
+  /** Fill the available height. The picture takes the space the tools leave. */
+  fill?: boolean
+  /** The open toolset. Null means all are closed. Omit to use the default. */
+  openTool?: CropTool | null
+  onOpenToolChange?: (tool: CropTool | null) => void
+  /** A new non-zero value draws attention to the picture. */
+  pulse?: number
 }
 
 function asCrop(area: Area): PixelCropRect {
   return { x: area.x, y: area.y, width: area.width, height: area.height }
+}
+
+function cropKey(crop: PixelCropRect | undefined): string {
+  return crop ? `${crop.x}:${crop.y}:${crop.width}:${crop.height}` : ''
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -88,6 +118,19 @@ export function seededMissingCrop(
   return centeredMaximumCrop(
     { width: mediaSize.naturalWidth, height: mediaSize.naturalHeight },
     areaSize,
+  )
+}
+
+function ModeIcon({ mode }: { mode: FramingMode }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 28" className="h-6 w-4 shrink-0">
+      <rect x="1" y="1" width="18" height="26" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      {mode === 'FIT' ? (
+        <rect x="3" y="9" width="14" height="10" fill="currentColor" />
+      ) : (
+        <rect x="2" y="2" width="16" height="24" fill="currentColor" />
+      )}
+    </svg>
   )
 }
 
@@ -113,29 +156,32 @@ export function SideCrop({
   onBackgroundToggle,
   onBackgroundChange,
   showImageActions = true,
-  showHeading = true,
-  compact = false,
-  singleColumn = false,
   seedMissingCrop = false,
-  extraControls,
-  advancedControls,
+  bleedControls,
+  fill = false,
+  openTool,
+  onOpenToolChange,
+  pulse = 0,
 }: SideCropProps) {
   const workspaceRef = useRef<HTMLDivElement>(null)
-  const morePanelRef = useRef<HTMLDetailsElement>(null)
-  const moreSummaryRef = useRef<HTMLElement>(null)
+  const sliderRef = useRef<HTMLInputElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
   const renderId = useRef(0)
+  const mounted = useRef(true)
   const latestCrop = useRef<PixelCropRect | undefined>(undefined)
   const seededCrop = useRef(false)
-  const sliderChanging = useRef(false)
-  const userActionInProgress = useRef(false)
-  const zoomCommitFrame = useRef<number | undefined>(undefined)
+  const gesture = useRef<Gesture | undefined>(undefined)
+  const commitFrame = useRef<number | undefined>(undefined)
+  const framing = useRef<Framing>({ x: 0, y: 0, zoom: 1 })
+  // The crop and layout that the screen shows now.
+  const shown = useRef({ crop: '', layout: '' })
   const [workspaceSize, setWorkspaceSize] = useState({ width: 0, height: 0 })
   const [cropPosition, setCropPosition] = useState<Point>({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
-  const [zoomInput, setZoomInput] = useState('1.00')
+  const [zoomDraft, setZoomDraft] = useState<string>()
   const [mediaSize, setMediaSize] = useState<MediaSize | undefined>(undefined)
-  const [moreOpen, setMoreOpen] = useState(false)
+  const [ownTool, setOwnTool] = useState<CropTool | null | undefined>(undefined)
+  const panelId = useId()
   const aspect = areaWidth / areaHeight
   const visibleBackground = backgroundFor(card, side)
   const sideHasBackground = hasBackground(card, side)
@@ -145,8 +191,8 @@ export function SideCrop({
     const ringFactor =
       bleedMode === 'COLOR' ? (2 * bleed) / cardSize.width : 0
     const frameWidth = Math.min(
-      (workspaceSize.width - 32) / (1 + ringFactor),
-      (workspaceSize.height - 32) / (1 / aspect + ringFactor),
+      (workspaceSize.width - 24) / (1 + ringFactor),
+      (workspaceSize.height - 24) / (1 / aspect + ringFactor),
     )
     if (frameWidth <= 0) return undefined
 
@@ -159,9 +205,6 @@ export function SideCrop({
     workspaceSize.height,
     workspaceSize.width,
   ])
-  const initialAreaKey = crop
-    ? `${crop.x}:${crop.y}:${crop.width}:${crop.height}`
-    : 'fill'
 
   useEffect(() => {
     const workspace = workspaceRef.current
@@ -175,52 +218,53 @@ export function SideCrop({
     })
     observer.observe(workspace)
     return () => observer.disconnect()
-  }, [])
+  }, [source])
 
-  useEffect(() => {
-    if (!moreOpen) return
-
-    function closeMoreOutside(event: PointerEvent) {
-      if (
-        morePanelRef.current &&
-        !morePanelRef.current.contains(event.target as Node)
-      ) {
-        setMoreOpen(false)
-      }
-    }
-
-    document.addEventListener('pointerdown', closeMoreOutside)
-    return () => document.removeEventListener('pointerdown', closeMoreOutside)
-  }, [moreOpen])
-
-  function closeMore() {
-    setMoreOpen(false)
-    window.requestAnimationFrame(() => moreSummaryRef.current?.focus())
+  function showPosition(position: Point) {
+    framing.current = { ...framing.current, ...position }
+    setCropPosition(position)
   }
 
-  useEffect(
-    () => () => {
-      renderId.current += 1
-      if (zoomCommitFrame.current !== undefined) {
-        window.cancelAnimationFrame(zoomCommitFrame.current)
-      }
-    },
-    [],
-  )
+  function showZoom(value: number) {
+    framing.current = { ...framing.current, zoom: value }
+    setZoom(value)
+  }
 
-  function commitCrop(nextCrop: PixelCropRect) {
-    latestCrop.current = nextCrop
-    onCropChange(side, nextCrop)
+  // Show the stored crop again when something other than a gesture changes it
+  // (undo, redo, Fit, Fill, bleed) or when the picture area changes size.
+  const storedKey = cropKey(crop)
+  const layoutKey =
+    frameSize && mediaSize
+      ? `${frameSize.width}:${frameSize.height}:${mediaSize.width}:${mediaSize.height}`
+      : ''
+  useEffect(() => {
+    if (!crop || !frameSize || !mediaSize) return
+    if (shown.current.crop === storedKey && shown.current.layout === layoutKey) {
+      return
+    }
+    // The cropper adjusts its own position after a resize. Apply ours later.
+    const frame = window.requestAnimationFrame(() => {
+      if (gesture.current?.sources.length) return
+      shown.current = { crop: storedKey, layout: layoutKey }
+      const next = framingForCrop(crop, mediaSize, frameSize)
+      showPosition({ x: next.x, y: next.y })
+      showZoom(next.zoom)
+    })
+    return () => window.cancelAnimationFrame(frame)
+    // The keys stand for the crop, frame, and media values.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storedKey, layoutKey])
 
+  function renderImage(nextCrop: PixelCropRect) {
     const currentRenderId = ++renderId.current
     void renderCrop(source, nextCrop, { width: areaWidth, height: areaHeight })
       .then((blob) => {
         if (currentRenderId !== renderId.current) return
-        onError(side, undefined)
+        if (mounted.current) onError(side, undefined)
         onProcessedImage(card.id, side, blob, nextCrop, source)
       })
       .catch((renderError: unknown) => {
-        if (currentRenderId !== renderId.current) return
+        if (currentRenderId !== renderId.current || !mounted.current) return
         onError(
           side,
           renderError instanceof Error
@@ -228,6 +272,96 @@ export function SideCrop({
             : 'Could not create the crop preview.',
         )
       })
+  }
+
+  function commitCrop(nextCrop: PixelCropRect) {
+    if (sameCropRect(crop, nextCrop)) return
+    latestCrop.current = nextCrop
+    onCropChange(side, nextCrop)
+    renderImage(nextCrop)
+  }
+
+  function cancelPendingCommit() {
+    if (commitFrame.current !== undefined) {
+      window.cancelAnimationFrame(commitFrame.current)
+      commitFrame.current = undefined
+    }
+  }
+
+  function beginGesture(origin: GestureSource) {
+    cancelPendingCommit()
+    gesture.current = startGesture(gesture.current, origin, framing.current)
+  }
+
+  function saveGesture() {
+    cancelPendingCommit()
+    const finished = gesture.current
+    gesture.current = undefined
+    const nextCrop = latestCrop.current
+    if (!finished || !nextCrop || !framingChanged(finished.start, framing.current)) {
+      return
+    }
+    // The screen already shows this crop.
+    shown.current = { ...shown.current, crop: cropKey(nextCrop) }
+    commitCrop(nextCrop)
+  }
+
+  function finishGesture(origin: GestureSource) {
+    const result = endGesture(gesture.current, origin)
+    gesture.current = result.gesture
+    if (!result.finished) return
+    cancelPendingCommit()
+    // Wait two frames. The cropper applies the last movement in a frame.
+    commitFrame.current = window.requestAnimationFrame(() => {
+      commitFrame.current = window.requestAnimationFrame(() => saveRef.current())
+    })
+  }
+
+  // Always call the newest closure from timers and global listeners.
+  const saveRef = useRef(saveGesture)
+  const finishRef = useRef(finishGesture)
+  useEffect(() => {
+    saveRef.current = saveGesture
+    finishRef.current = finishGesture
+  })
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      // Do not lose a change when the editor closes during a gesture.
+      saveRef.current()
+      mounted.current = false
+    }
+  }, [])
+
+  // A crop without an image happens when undo or redo interrupts a render.
+  useEffect(() => {
+    if (source && crop && !processedSource) renderImage(crop)
+    // Run only when this side is first shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const endMouse = () => finishRef.current('picture')
+    window.addEventListener('mouseup', endMouse)
+    return () => window.removeEventListener('mouseup', endMouse)
+  }, [])
+
+  // The native change event reports the end of a slider movement.
+  useEffect(() => {
+    const slider = sliderRef.current
+    if (!slider) return
+    const end = () => finishRef.current('slider')
+    slider.addEventListener('change', end)
+    return () => slider.removeEventListener('change', end)
+  })
+
+  function handleTouchEnd(event: TouchEvent<HTMLDivElement>) {
+    const stillDown = Array.from(event.touches).some((touch) =>
+      workspaceRef.current?.contains(touch.target as Node),
+    )
+    // One finger of a pinch can lift before the other.
+    if (!stillDown) finishGesture('picture')
   }
 
   function handleMediaLoaded(size: MediaSize) {
@@ -242,64 +376,6 @@ export function SideCrop({
     }
   }
 
-  function renderMorePanel(content: ReactNode) {
-    return (
-      <details
-        ref={morePanelRef}
-        open={moreOpen}
-        className="relative z-20"
-        onKeyDownCapture={(event) => {
-          if (event.key !== 'Escape') return
-          event.preventDefault()
-          event.stopPropagation()
-          closeMore()
-        }}
-      >
-        <summary
-          ref={moreSummaryRef}
-          className="btn btn-outline min-h-11 cursor-pointer px-3"
-          aria-expanded={moreOpen}
-          onClick={(event) => {
-            event.preventDefault()
-            setMoreOpen((current) => !current)
-          }}
-        >
-          {translate('cardEditor.more')}
-        </summary>
-        <button
-          className={`fixed inset-0 z-[59] bg-black/40 ${moreOpen ? '' : 'hidden'}`}
-          type="button"
-          aria-label={translate('cardEditor.more.close')}
-          tabIndex={moreOpen ? 0 : -1}
-          onClick={closeMore}
-        />
-        <section
-          className={`card-editor-more-sheet fixed inset-x-0 bottom-0 z-[60] mx-auto flex max-h-[75dvh] w-[min(calc(100vw-2rem),57.5rem)] flex-col overflow-hidden rounded-t-2xl border border-[#2c3547] bg-[#1f2633] p-4 shadow-2xl min-[700px]:bottom-[5vh] min-[700px]:max-h-[80vh] min-[700px]:rounded-2xl ${
-            moreOpen ? '' : 'hidden'
-          }`}
-          aria-label={translate('cardEditor.more')}
-        >
-          <div className="mb-3 flex shrink-0 items-center justify-between border-b border-[#2c3547] pb-2">
-            <h3 className="text-base font-semibold">
-              {translate('cardEditor.more')}
-            </h3>
-            <button
-              className="btn btn-ghost min-h-11 px-3"
-              aria-label={translate('cardEditor.more.close')}
-              type="button"
-              onClick={closeMore}
-            >
-              ×
-            </button>
-          </div>
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
-            {content}
-          </div>
-        </section>
-      </details>
-    )
-  }
-
   function selectImage(file: File | undefined) {
     if (!file) return
     onImageSelect(side, file)
@@ -311,59 +387,33 @@ export function SideCrop({
     selectImage(event.dataTransfer.files[0])
   }
 
-  function handleCropComplete(_area: Area, areaPixels: Area) {
-    const nextCrop = asCrop(areaPixels)
-    latestCrop.current = nextCrop
-    if (
-      shouldCommitCropEvent(
-        userActionInProgress.current,
-        sliderChanging.current,
-      )
-    ) {
-      commitCrop(nextCrop)
-    }
+  function handleSliderChange(value: number) {
+    if (!gesture.current?.sources.includes('keys')) beginGesture('slider')
+    showZoom(clampZoom(value))
   }
 
-  function finishZoomInteraction() {
-    if (zoomCommitFrame.current !== undefined) {
-      window.cancelAnimationFrame(zoomCommitFrame.current)
-    }
-    zoomCommitFrame.current = window.requestAnimationFrame(() => {
-      sliderChanging.current = false
-      if (latestCrop.current) commitCrop(latestCrop.current)
-      userActionInProgress.current = false
-    })
+  function stepZoom(value: number) {
+    beginGesture('tap')
+    showZoom(clampZoom(value))
+    finishGesture('tap')
   }
 
-  function handleZoomChange(value: number) {
-    const nextZoom = clampZoom(value)
-    userActionInProgress.current = true
-    sliderChanging.current = true
-    setZoom(nextZoom)
-    setZoomInput(nextZoom.toFixed(2))
-  }
-
-  function commitZoomInput() {
-    const parsed = parseZoomInput(zoomInput)
-    if (parsed === undefined) {
-      setZoomInput(zoom.toFixed(2))
-      return
-    }
-
-    handleZoomChange(parsed)
-    finishZoomInteraction()
+  function commitZoomDraft() {
+    if (zoomDraft === undefined) return
+    const parsed = parseZoomInput(zoomDraft)
+    setZoomDraft(undefined)
+    if (parsed !== undefined && parsed !== clampZoom(zoom)) stepZoom(parsed)
   }
 
   function handleWorkspaceKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key.startsWith('Arrow')) {
       event.preventDefault()
       const step = event.shiftKey ? 10 : 1
-      setCropPosition((position) => ({
-        x: position.x + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0),
-        y: position.y + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0),
-      }))
-      userActionInProgress.current = true
-      sliderChanging.current = true
+      beginGesture('keys')
+      showPosition({
+        x: framing.current.x + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0),
+        y: framing.current.y + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0),
+      })
       return
     }
 
@@ -372,50 +422,29 @@ export function SideCrop({
     if (zoomIn || zoomOut) {
       event.preventDefault()
       const step = event.shiftKey ? FINE_ZOOM_STEP : COARSE_ZOOM_STEP
-      handleZoomChange(zoom + (zoomOut ? -step : step))
+      beginGesture('keys')
+      showZoom(clampZoom(framing.current.zoom + (zoomOut ? -step : step)))
     }
   }
 
-  function handleWorkspaceKeyUp(event: KeyboardEvent<HTMLDivElement>) {
-    const zoomKey =
-      event.key === '+' ||
-      event.key === '=' ||
-      event.key === '-' ||
-      event.key === '_' ||
-      event.code === 'NumpadAdd' ||
-      event.code === 'NumpadSubtract'
-    if (
-      event.key.startsWith('Arrow') ||
-      zoomKey
-    ) {
-      finishZoomInteraction()
-    }
-  }
-
-  function setFraming(mode: 'FILL' | 'FIT') {
+  function setFraming(mode: FramingMode) {
     if (!mediaSize) return
-
-    const imageSize = {
-      width: mediaSize.naturalWidth,
-      height: mediaSize.naturalHeight,
-    }
-    const targetArea = { width: areaWidth, height: areaHeight }
-    let nextCrop: PixelCropRect
-    if (mode === 'FILL') {
-      nextCrop = centeredMaximumCrop(imageSize, targetArea)
-    } else {
-      const scale = Math.max(
-        imageSize.width / targetArea.width,
-        imageSize.height / targetArea.height,
-      )
-      const width = targetArea.width * scale
-      const height = targetArea.height * scale
-      nextCrop = {
-        x: (imageSize.width - width) / 2,
-        y: (imageSize.height - height) / 2,
-        width,
-        height,
+    cancelPendingCommit()
+    gesture.current = undefined
+    const nextCrop = cropForMode(
+      mode,
+      { width: mediaSize.naturalWidth, height: mediaSize.naturalHeight },
+      { width: areaWidth, height: areaHeight },
+    )
+    // Force the screen to move, also when the stored crop is already this one.
+    shown.current = { crop: '', layout: '' }
+    if (sameCropRect(crop, nextCrop)) {
+      if (frameSize) {
+        const next = framingForCrop(nextCrop, mediaSize, frameSize)
+        showPosition({ x: next.x, y: next.y })
+        showZoom(next.zoom)
       }
+      return
     }
     commitCrop(nextCrop)
   }
@@ -427,14 +456,24 @@ export function SideCrop({
         isVector,
       })
     : undefined
+  const lowQuality = !isVector && dpi !== undefined && isLowRes(dpi)
   const qualityLabel = isVector
-      ? translate('cardEditor.dpi.vector')
-      : dpi === undefined
-        ? undefined
-        : translate(
-            isLowRes(dpi) ? 'cardEditor.dpi.low' : 'cardEditor.dpi.good',
-          )
-  const locale = new Intl.NumberFormat().resolvedOptions().locale
+    ? translate('cardEditor.dpi.vector')
+    : dpi === undefined
+      ? undefined
+      : translate(lowQuality ? 'cardEditor.dpi.low' : 'cardEditor.dpi.good')
+  const qualityText = qualityLabel && (
+    <p className={`text-sm ${lowQuality ? 'text-[#ffd978]' : 'text-[#7ee2a8]'}`}>
+      {qualityLabel}
+    </p>
+  )
+  const activeMode = mediaSize
+    ? matchingMode(
+        crop,
+        { width: mediaSize.naturalWidth, height: mediaSize.naturalHeight },
+        { width: areaWidth, height: areaHeight },
+      )
+    : undefined
   const replaceImageKey =
     side === 'front' ? 'cardEditor.replace.front' : 'cardEditor.replace.back'
   const chooseImageKey =
@@ -443,147 +482,316 @@ export function SideCrop({
   const bleedInsetY = frameSize ? (bleed / areaHeight) * frameSize.height : 0
   const ringWidth = frameSize ? (bleed / cardSize.width) * frameSize.width : 0
 
-  return (
-    <section
-      className={
-        compact
-          ? 'flex min-h-0 flex-1 flex-col'
-          : 'rounded-xl border border-[#2c3547] bg-[#10141c] p-4'
-      }
-    >
-      {showHeading && (
-        <h3 className="mb-3 text-lg font-semibold capitalize">{side}</h3>
-      )}
-      {showImageActions && (
+  const tools: CropTool[] = source
+    ? [
+        'size',
+        'background',
+        ...(bleedControls ? (['bleed'] as const) : []),
+        ...(showImageActions ? (['picture'] as const) : []),
+      ]
+    : sideHasBackground
+      ? ['background', ...(bleedControls ? (['bleed'] as const) : [])]
+      : []
+  const requested = openTool !== undefined ? openTool : ownTool
+  const activeTool =
+    requested === null
+      ? null
+      : requested !== undefined && tools.includes(requested)
+        ? requested
+        : (tools[0] ?? null)
+
+  function toggleTool(tool: CropTool) {
+    const next = activeTool === tool ? null : tool
+    setOwnTool(next)
+    onOpenToolChange?.(next)
+  }
+
+  const colorInput = (label: 'cardEditor.background.color' | 'cardEditor.backgroundColor') => (
+    <input
+      className="input input-bordered h-11 w-14 shrink-0 p-1"
+      type="color"
+      aria-label={translate(label)}
+      value={background.color}
+      onChange={(event) => onBackgroundChange(side, event.currentTarget.value)}
+    />
+  )
+
+  const sizePanel = (
+    <>
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <span>{translate('cardEditor.zoom')}</span>
         <input
-          ref={imageInputRef}
-          className="sr-only"
-          type="file"
-          accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.svg,image/*"
-          aria-label={translate(replaceImageKey)}
-          onChange={(event) => selectImage(event.currentTarget.files?.[0])}
+          ref={sliderRef}
+          className="card-editor-zoom-slider min-h-11 min-w-0 flex-1"
+          type="range"
+          min={MIN_ZOOM}
+          max={MAX_ZOOM}
+          step={FINE_ZOOM_STEP}
+          value={zoom}
+          onChange={(event) => handleSliderChange(Number(event.currentTarget.value))}
+          onPointerUp={() => finishGesture('slider')}
+          onPointerCancel={() => finishGesture('slider')}
+          onLostPointerCapture={() => finishGesture('slider')}
+          onTouchEnd={() => finishGesture('slider')}
+          onTouchCancel={() => finishGesture('slider')}
+          onKeyDown={(event) => {
+            if (/^(Arrow|Page|Home|End)/.test(event.key)) beginGesture('keys')
+          }}
+          onKeyUp={() => finishGesture('keys')}
+          onBlur={() => {
+            finishGesture('keys')
+            finishGesture('slider')
+          }}
+          title={translate('cardEditor.zoom.slider')}
+          aria-label={translate('cardEditor.zoom.slider')}
+          style={{
+            '--range-progress': `${((zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM)) * 100}%`,
+          } as CSSProperties}
         />
-      )}
+      </label>
+      <div className="grid grid-cols-2 gap-2">
+        {(['FIT', 'FILL'] as const).map((mode) => (
+          <button
+            key={mode}
+            className={`flex min-h-14 min-w-0 items-center gap-1.5 rounded-lg border px-1.5 py-1 text-left ${
+              activeMode === mode
+                ? 'border-[#8f7bff] bg-[#30374f]'
+                : 'border-[#2c3547] bg-[#1f2633]'
+            }`}
+            type="button"
+            aria-pressed={activeMode === mode}
+            disabled={!mediaSize}
+            onClick={() => setFraming(mode)}
+          >
+            <ModeIcon mode={mode} />
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold">
+                {translate(mode === 'FIT' ? 'cardEditor.fit' : 'cardEditor.fill')}
+              </span>
+              <span className="block text-[11px] leading-tight text-[#a3adc2]">
+                {translate(mode === 'FIT' ? 'cardEditor.fit.caption' : 'cardEditor.fill.caption')}
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="flex min-w-0 items-center gap-1">
+        {zoomControls.map(({ label, text, step }, index) => (
+          <button
+            key={label}
+            className={`btn h-11 min-h-11 w-11 shrink-0 p-0 ${index < 2 ? 'order-1' : 'order-3'}`}
+            type="button"
+            aria-label={translate(label)}
+            title={translate(label)}
+            onClick={() => stepZoom(framing.current.zoom + step)}
+          >
+            {text}
+          </button>
+        ))}
+        <input
+          className="input input-bordered zoom-number-input order-2 h-11 w-full min-w-0 flex-1 text-center"
+          type="number"
+          min={MIN_ZOOM}
+          max={MAX_ZOOM}
+          step={FINE_ZOOM_STEP}
+          aria-label={translate('cardEditor.zoom.exact')}
+          title={translate('cardEditor.zoom.exact')}
+          value={zoomDraft ?? zoom.toFixed(2)}
+          onChange={(event) => setZoomDraft(event.currentTarget.value)}
+          onBlur={commitZoomDraft}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+              event.preventDefault()
+              setZoomDraft(undefined)
+              const step = event.shiftKey ? COARSE_ZOOM_STEP : FINE_ZOOM_STEP
+              beginGesture('keys')
+              showZoom(
+                clampZoom(framing.current.zoom + (event.key === 'ArrowDown' ? -step : step)),
+              )
+            } else if (event.key === 'Enter') {
+              event.preventDefault()
+              commitZoomDraft()
+            }
+          }}
+          onKeyUp={() => finishGesture('keys')}
+        />
+      </div>
+      {!showImageActions && qualityText}
+    </>
+  )
+
+  const backgroundPanel = source ? (
+    <>
+      <div className="flex min-h-11 items-center gap-3">
+        <label className="flex min-h-11 flex-1 items-center gap-3 text-sm">
+          <input
+            className="checkbox"
+            type="checkbox"
+            checked={background.enabled}
+            onChange={(event) => onBackgroundToggle(side, event.currentTarget.checked)}
+          />
+          <span>{translate('cardEditor.background')}</span>
+        </label>
+        {colorInput('cardEditor.backgroundColor')}
+      </div>
+      <p className="text-sm text-[#a3adc2]">{translate('cardEditor.background.explain')}</p>
+    </>
+  ) : (
+    <>
+      <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
+        <span>{translate('cardEditor.background.color')}</span>
+        {colorInput('cardEditor.background.color')}
+      </label>
+      <button
+        className="btn btn-outline min-h-11 w-full shrink-0"
+        type="button"
+        onClick={() => imageInputRef.current?.click()}
+      >
+        {translate('cardEditor.background.choosePicture')}
+      </button>
+      <button
+        className="btn btn-outline min-h-11 w-full shrink-0"
+        type="button"
+        onClick={() => onBackgroundToggle(side, false)}
+      >
+        {translate('cardEditor.background.remove')}
+      </button>
+    </>
+  )
+
+  const picturePanel = (
+    <>
+      {qualityText}
+      <button
+        className="btn btn-outline min-h-11 w-full shrink-0"
+        type="button"
+        onClick={() => imageInputRef.current?.click()}
+      >
+        {translate('cardEditor.replace')}
+      </button>
+      <button
+        className="btn btn-outline min-h-11 w-full shrink-0"
+        type="button"
+        onClick={() => {
+          cancelPendingCommit()
+          gesture.current = undefined
+          if (imageInputRef.current) imageInputRef.current.value = ''
+          onImageRemove(side)
+        }}
+      >
+        {translate('cardEditor.removeImage')}
+      </button>
+    </>
+  )
+
+  return (
+    <section className={`flex min-w-0 flex-col ${fill ? 'min-h-0 flex-1' : ''}`}>
+      <input
+        ref={imageInputRef}
+        className="sr-only"
+        type="file"
+        tabIndex={-1}
+        accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.svg,image/*"
+        aria-label={translate(replaceImageKey)}
+        onChange={(event) => selectImage(event.currentTarget.files?.[0])}
+      />
       <div
         className={`grid min-w-0 gap-3 ${
-          compact
-            ? singleColumn
-              ? 'grid-cols-1'
-              : 'min-[700px]:grid-cols-[minmax(0,1fr)_minmax(220px,280px)]'
-            : 'lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]'
-        } ${
-          compact ? 'min-h-0 flex-1' : ''
-        } ${
-          compact && !source
-            ? 'grid-rows-[1fr_auto] min-[700px]:grid-rows-1'
-            : ''
+          fill ? 'card-editor-layout min-h-0 flex-1' : 'grid-cols-1'
         }`}
       >
-        <div className="min-w-0">
+        <div className={`relative min-w-0 ${fill ? 'card-editor-picture' : ''}`}>
           {source ? (
-            <>
-              <div
-                ref={workspaceRef}
-                className={`cropper-workspace ${side === 'back' ? 'cropper-workspace-back' : ''} relative w-full overflow-hidden rounded-xl border border-[#2c3547] focus:outline focus:outline-2 focus:outline-primary focus:outline-offset-2 ${
-                  extraControls ? 'cropper-workspace-with-extra-controls' : ''
-                }`}
-                tabIndex={0}
-                onPointerDownCapture={() => workspaceRef.current?.focus({ preventScroll: true })}
-                onKeyDown={handleWorkspaceKeyDown}
-                onKeyUp={handleWorkspaceKeyUp}
-                style={{
-                  height: compact
-                    ? showHeading
-                      ? 'min(60vh, 520px)'
-                      : 'min(32vh, 320px)'
-                    : showHeading
-                      ? 'min(70vh, 520px)'
-                      : 'min(70vh, 420px)',
-                  maxHeight: compact ? (showHeading ? '60vh' : '32vh') : '70vh',
-                  backgroundColor: visibleBackground,
-                }}
-                aria-label={translate(
-                  side === 'front'
-                    ? 'cardEditor.workspace.label.front'
-                    : 'cardEditor.workspace.label.back',
-                )}
-              >
-                {frameSize && (
-                  <Cropper
-                    key={`${source}:${areaWidth}:${areaHeight}:${initialAreaKey}`}
-                    image={source}
-                    crop={cropPosition}
-                    zoom={zoom}
-                    minZoom={MIN_ZOOM}
-                    maxZoom={MAX_ZOOM}
-                    zoomWithScroll={false}
-                    aspect={aspect}
-                    cropSize={frameSize}
-                    cropShape="rect"
-                    objectFit="contain"
-                    restrictPosition={false}
-                    showGrid={false}
-                    initialCroppedAreaPixels={crop}
-                    mediaProps={{
-                      alt: translate(
-                        side === 'front'
-                          ? 'cardEditor.source.alt.front'
-                          : 'cardEditor.source.alt.back',
-                      ),
-                      onError: () => onError(side, translate('cardEditor.image.error')),
-                    }}
-                    style={{
-                      containerStyle: { width: '100%', height: '100%' },
-                    }}
-                    onCropChange={setCropPosition}
-                    onZoomChange={(value) => {
-                      setZoom(value)
-                      setZoomInput(clampZoom(value).toFixed(2))
-                    }}
-                    onCropAreaChange={(_area, areaPixels) => {
-                      latestCrop.current = asCrop(areaPixels)
-                    }}
-                    onCropComplete={handleCropComplete}
-                    onMediaLoaded={handleMediaLoaded}
-                    onInteractionStart={() => {
-                      userActionInProgress.current = true
-                    }}
-                    onInteractionEnd={() => {
-                      userActionInProgress.current = false
-                    }}
-                  />
-                )}
-                {frameSize && bleedMode === 'COLOR' && (
-                  <div
-                    aria-hidden="true"
-                    className="crop-bleed-ring pointer-events-none absolute left-1/2 top-1/2 z-10"
-                    style={{
-                      width: frameSize.width,
-                      height: frameSize.height,
-                      boxSizing: 'border-box',
-                      boxShadow: `0 0 0 ${ringWidth}px ${card.bleedColor}`,
-                      transform: 'translate(-50%, -50%)',
-                    }}
-                  />
-                )}
-                {frameSize && (
-                  <div
-                    aria-hidden="true"
-                    className="trim-line pointer-events-none absolute left-1/2 top-1/2 z-10"
-                    style={{
-                      width: frameSize.width - 2 * bleedInsetX,
-                      height: frameSize.height - 2 * bleedInsetY,
-                      transform: 'translate(-50%, -50%)',
-                    }}
-                  />
-                )}
-              </div>
-            </>
+            <div
+              ref={workspaceRef}
+              className={`cropper-workspace overflow-hidden rounded-xl border border-[#2c3547] focus:outline focus:outline-2 focus:outline-primary focus:outline-offset-2 ${
+                side === 'back' ? 'cropper-workspace-back' : ''
+              } ${fill ? 'absolute inset-0' : 'relative h-[min(36vh,320px)] min-h-[220px] w-full'}`}
+              tabIndex={0}
+              onPointerDownCapture={() => workspaceRef.current?.focus({ preventScroll: true })}
+              onTouchStart={() => beginGesture('picture')}
+              onTouchEnd={handleTouchEnd}
+              onTouchCancel={handleTouchEnd}
+              onMouseDown={() => beginGesture('picture')}
+              onKeyDown={handleWorkspaceKeyDown}
+              onKeyUp={() => finishGesture('keys')}
+              onBlur={() => finishGesture('keys')}
+              style={{ backgroundColor: visibleBackground }}
+              aria-label={translate(
+                side === 'front'
+                  ? 'cardEditor.workspace.label.front'
+                  : 'cardEditor.workspace.label.back',
+              )}
+            >
+              {frameSize && (
+                <Cropper
+                  image={source}
+                  crop={cropPosition}
+                  zoom={zoom}
+                  minZoom={MIN_ZOOM}
+                  maxZoom={MAX_ZOOM}
+                  zoomWithScroll={false}
+                  aspect={aspect}
+                  cropSize={frameSize}
+                  cropShape="rect"
+                  objectFit="contain"
+                  restrictPosition={false}
+                  showGrid={false}
+                  cropperProps={{ tabIndex: -1 }}
+                  mediaProps={{
+                    alt: translate(
+                      side === 'front'
+                        ? 'cardEditor.source.alt.front'
+                        : 'cardEditor.source.alt.back',
+                    ),
+                    onError: () => onError(side, translate('cardEditor.image.error')),
+                  }}
+                  style={{ containerStyle: { width: '100%', height: '100%' } }}
+                  onCropChange={showPosition}
+                  onZoomChange={showZoom}
+                  onCropAreaChange={(_area, areaPixels) => {
+                    latestCrop.current = asCrop(areaPixels)
+                  }}
+                  onCropComplete={(_area, areaPixels) => {
+                    latestCrop.current = asCrop(areaPixels)
+                  }}
+                  setMediaSize={setMediaSize}
+                  onMediaLoaded={handleMediaLoaded}
+                />
+              )}
+              {frameSize && bleedMode === 'COLOR' && (
+                <div
+                  aria-hidden="true"
+                  className="crop-bleed-ring pointer-events-none absolute left-1/2 top-1/2 z-10"
+                  style={{
+                    width: frameSize.width,
+                    height: frameSize.height,
+                    boxSizing: 'border-box',
+                    boxShadow: `0 0 0 ${ringWidth}px ${card.bleedColor}`,
+                    transform: 'translate(-50%, -50%)',
+                  }}
+                />
+              )}
+              {frameSize && (
+                <div
+                  aria-hidden="true"
+                  className="trim-line pointer-events-none absolute left-1/2 top-1/2 z-10"
+                  style={{
+                    width: frameSize.width - 2 * bleedInsetX,
+                    height: frameSize.height - 2 * bleedInsetY,
+                    transform: 'translate(-50%, -50%)',
+                  }}
+                />
+              )}
+            </div>
           ) : (
-            <div className="flex h-full min-h-0 items-center justify-center gap-4">
+            <div className="card-editor-empty flex items-center justify-center gap-4">
               <button
-                className="block w-full max-w-[250px] rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f7bff] min-[700px]:max-w-[200px]"
+                className="block shrink-0 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f7bff]"
                 type="button"
+                style={{
+                  width: `min(250px, 100cqw, calc(100cqh * ${cardSize.width / cardSize.height}))`,
+                }}
                 aria-label={translate(chooseImageKey)}
                 onClick={() => imageInputRef.current?.click()}
                 onDragOver={(event) => event.preventDefault()}
@@ -596,298 +804,77 @@ export function SideCrop({
                   showBleedRing={bleedMode === 'COLOR'}
                 />
               </button>
-              <div className="hidden w-full max-w-[100px] min-[700px]:block">
-                <CardFace
-                  card={card}
-                  side={side === 'front' ? 'back' : 'front'}
-                  cardSize={cardSize}
-                  showBleedRing={bleedMode === 'COLOR'}
-                />
-              </div>
             </div>
           )}
+          {pulse > 0 && <span key={pulse} aria-hidden="true" className="edit-pulse" />}
         </div>
 
-        <div
-          className={`min-w-0 ${
-            compact && !source ? 'flex flex-col' : 'space-y-4'
-          }`}
-        >
-          {!source && (
-            <div className="space-y-2">
-              {sideHasBackground ? (
-                <>
-                  <label className="flex min-h-11 items-center gap-3 text-sm">
-                    <span>{translate('cardEditor.background.color')}</span>
-                    <input
-                      className="input input-bordered ml-auto h-11 w-14 p-1"
-                      type="color"
-                      aria-label={translate('cardEditor.background.color')}
-                      value={background.color}
-                      onChange={(event) =>
-                        onBackgroundChange(side, event.currentTarget.value)
-                      }
-                    />
-                  </label>
-                  <button
-                    className="btn btn-outline min-h-11 w-full"
-                    type="button"
-                    onClick={() => imageInputRef.current?.click()}
-                  >
-                    {translate('cardEditor.background.choosePicture')}
-                  </button>
-                  <button
-                    className="btn btn-outline min-h-11 w-full"
-                    type="button"
-                    onClick={() => onBackgroundToggle(side, false)}
-                  >
-                    {translate('cardEditor.background.remove')}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    className="btn btn-primary min-h-11 w-full"
-                    type="button"
-                    onClick={() => imageInputRef.current?.click()}
-                  >
-                    {translate(chooseImageKey)}
-                  </button>
-                  <button
-                    className="btn btn-outline min-h-11 w-full"
-                    type="button"
-                    onClick={() => onBackgroundToggle(side, true)}
-                  >
-                    {translate('cardEditor.background.plain')}
-                  </button>
-                </>
-              )}
-            </div>
+        <div className={`flex min-w-0 flex-col gap-2 ${fill ? 'card-editor-tools' : ''}`}>
+          {error && (
+            <p role="alert" className="text-sm text-error">
+              {error}
+            </p>
           )}
-          {source && (
+          {!source && !sideHasBackground && (
             <>
-          <div className="flex flex-col gap-1">
-            <div className="flex min-h-6 min-w-0 items-center">
-              {!compact && dpi !== undefined && !isVector && (
-                <span
-                  className={`badge ${isLowRes(dpi) ? 'badge-warning' : 'badge-success'}`}
-                >
-                  {formatNumber(dpi, locale, { maximumFractionDigits: 0 })} DPI
-                </span>
-              )}
-              {qualityLabel && (
-                <span
-                  className={`text-sm ${
-                    !isVector && dpi !== undefined && isLowRes(dpi)
-                      ? 'text-[#ffd978]'
-                      : 'text-[#7ee2a8]'
-                  }`}
-                >
-                  {qualityLabel}
-                </span>
-              )}
-            </div>
-            <div className="flex min-h-11 items-center justify-between gap-2">
-              <span className="text-sm text-[#a3adc2]">
-                {translate('cardEditor.cutLineHint')}
-              </span>
-              {renderMorePanel(
-                <>
-                <button
-                  className="btn min-h-11 w-full border border-[#2c3547] bg-[#10141c]"
-                  type="button"
-                  onClick={() => setFraming('FIT')}
-                  disabled={!mediaSize}
-                >
-                  {translate('cardEditor.fit')}
-                </button>
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  {zoomControls.map(({ label, text, step }) => (
-                    <button
-                      key={label}
-                      className="btn h-11 min-h-11 w-11"
-                      type="button"
-                      aria-label={translate(label)}
-                      title={translate(label)}
-                      onClick={() => {
-                        handleZoomChange(zoom + step)
-                        finishZoomInteraction()
-                      }}
-                    >
-                      {text}
-                    </button>
-                  ))}
-                  <input
-                    className="input input-bordered zoom-number-input h-11 min-w-0 flex-1 text-center"
-                    type="number"
-                    min={MIN_ZOOM}
-                    max={MAX_ZOOM}
-                    step={FINE_ZOOM_STEP}
-                    aria-label={translate('cardEditor.zoom.exact')}
-                    title={translate('cardEditor.zoom.exact')}
-                    value={zoomInput}
-                    onChange={(event) => setZoomInput(event.currentTarget.value)}
-                    onBlur={commitZoomInput}
-                    onKeyDown={(event) => {
-                      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-                        event.preventDefault()
-                        const step = event.shiftKey
-                          ? COARSE_ZOOM_STEP
-                          : FINE_ZOOM_STEP
-                        handleZoomChange(
-                          zoom + (event.key === 'ArrowDown' ? -step : step),
-                        )
-                      } else if (event.key === 'Enter') {
-                        event.preventDefault()
-                        event.currentTarget.blur()
-                      }
-                    }}
-                    onKeyUp={(event) => {
-                      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-                        finishZoomInteraction()
-                      }
-                    }}
-                  />
-                </div>
-                <p className="text-xs text-[#a3adc2]">
-                  {translate('cardEditor.zoom.steps')}
-                </p>
-                <label className="flex min-h-11 items-center gap-3 text-sm">
-                  <input
-                    className="checkbox checkbox-sm"
-                    type="checkbox"
-                    checked={background.enabled}
-                    onChange={(event) => onBackgroundToggle(side, event.currentTarget.checked)}
-                  />
-                  <span>{translate('cardEditor.background')}</span>
-                  <input
-                    className="input input-bordered ml-auto h-11 w-12 p-1"
-                    type="color"
-                    aria-label={translate('cardEditor.backgroundColor')}
-                    value={background.color}
-                    onChange={(event) => onBackgroundChange(side, event.currentTarget.value)}
-                  />
-                </label>
-                {showImageActions && (
-                  <button
-                    className="btn btn-outline min-h-11 w-full"
-                    type="button"
-                    disabled={!source}
-                    onClick={() => {
-                      if (imageInputRef.current) imageInputRef.current.value = ''
-                      onImageRemove(side)
-                    }}
-                  >
-                    {translate('cardEditor.removeImage')}
-                  </button>
-                )}
-                {advancedControls}
-                <div className="max-w-[220px]">
-                  <p className="mb-2 text-sm font-medium">
-                    {translate('cardEditor.liveResult')}
-                  </p>
-                  <CardFace
-                    card={card}
-                    side={side}
-                    cardSize={cardSize}
-                    showBleedRing={bleedMode === 'COLOR'}
-                    aspectIncludesBleed={bleedMode === 'IMAGE'}
-                    source={processedSource}
-                    alt={`${side} live crop result`}
-                  />
-                </div>
-                {error && (
-                  <p role="alert" className="text-sm text-error">
-                    {error}
-                  </p>
-                )}
-                </>,
-              )}
-            </div>
-          </div>
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <span>{translate('cardEditor.zoom')}</span>
-            <input
-              className="card-editor-zoom-slider min-h-11 flex-1"
-              type="range"
-              min={MIN_ZOOM}
-              max={MAX_ZOOM}
-              step={FINE_ZOOM_STEP}
-              value={zoom}
-              onChange={(event) => handleZoomChange(Number(event.currentTarget.value))}
-              onPointerUp={finishZoomInteraction}
-              onKeyUp={finishZoomInteraction}
-              onBlur={finishZoomInteraction}
-              title={translate('cardEditor.zoom.slider')}
-              aria-label={translate('cardEditor.zoom.slider')}
-              style={{
-                '--range-progress': `${((zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM)) * 100}%`,
-              } as CSSProperties}
-            />
-          </label>
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              className="btn min-h-11 border border-[#2c3547] bg-[#1f2633]"
-              type="button"
-              onClick={() => setFraming('FILL')}
-              disabled={!mediaSize}
-            >
-              {translate('cardEditor.fill')}
-            </button>
-            <label className="btn min-h-11 cursor-pointer gap-2 border border-[#2c3547] bg-[#1f2633] px-2">
-              <span>{translate('cardEditor.edgeColor')}</span>
-              <input
-                className="h-7 w-7 cursor-pointer"
-                type="color"
-                aria-label={translate('cardEditor.edgeColor')}
-                value={background.color}
-                onChange={(event) => {
-                  if (!background.enabled) onBackgroundToggle(side, true)
-                  onBackgroundChange(side, event.currentTarget.value)
-                }}
-              />
-            </label>
-            {showImageActions && (
               <button
-                className="btn min-h-11 border border-[#2c3547] bg-[#1f2633]"
+                className="btn btn-primary min-h-11 w-full"
                 type="button"
                 onClick={() => imageInputRef.current?.click()}
               >
-                {translate('cardEditor.replace')}
+                {translate(chooseImageKey)}
               </button>
-            )}
-          </div>
-          {extraControls}
+              <button
+                className="btn btn-outline min-h-11 w-full"
+                type="button"
+                onClick={() => onBackgroundToggle(side, true)}
+              >
+                {translate('cardEditor.background.plain')}
+              </button>
             </>
           )}
-          {!source && sideHasBackground && (
+          {tools.length > 0 && (
             <>
-              {extraControls}
-              {renderMorePanel(
-                <>
-                  <label className="flex min-h-11 items-center gap-3 text-sm">
-                    <input
-                      className="checkbox checkbox-sm"
-                      type="checkbox"
-                      checked={background.enabled}
-                      onChange={(event) =>
-                        onBackgroundToggle(side, event.currentTarget.checked)
-                      }
-                    />
-                    <span>{translate('cardEditor.background')}</span>
-                    <input
-                      className="input input-bordered ml-auto h-11 w-12 p-1"
-                      type="color"
-                      aria-label={translate('cardEditor.backgroundColor')}
-                      value={background.color}
-                      onChange={(event) =>
-                        onBackgroundChange(side, event.currentTarget.value)
-                      }
-                    />
-                  </label>
-                  {advancedControls}
-                </>,
-              )}
+              <div
+                className="flex shrink-0 gap-1"
+                role="group"
+                aria-label={translate('cardEditor.tools.label')}
+              >
+                {tools.map((tool) => (
+                  <button
+                    key={tool}
+                    className={`min-h-11 min-w-0 flex-1 rounded-lg border px-0.5 text-[13px] ${
+                      activeTool === tool
+                        ? 'border-[#8f7bff] bg-[#30374f] font-semibold text-[#e8ecf4]'
+                        : 'border-[#2c3547] bg-[#10141c] text-[#a3adc2]'
+                    }`}
+                    type="button"
+                    aria-expanded={activeTool === tool}
+                    aria-controls={panelId}
+                    onClick={() => toggleTool(tool)}
+                  >
+                    {translate(toolLabels[tool])}
+                    {tool === 'picture' && lowQuality && (
+                      <>
+                        <span aria-hidden="true" className="ml-1 inline-block h-2 w-2 rounded-full bg-[#ffd978]" />
+                        <span className="sr-only">
+                          {translate('cardEditor.picture.lowWarning')}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div id={panelId}>
+                {activeTool && (
+                  <div key={activeTool} className="crop-toolset">
+                    {activeTool === 'size' && sizePanel}
+                    {activeTool === 'background' && backgroundPanel}
+                    {activeTool === 'bleed' && bleedControls}
+                    {activeTool === 'picture' && picturePanel}
+                  </div>
+                )}
+              </div>
             </>
           )}
         </div>

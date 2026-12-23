@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react'
-import { SideCrop } from './SideCrop.tsx'
+import { SideCrop, type CropTool } from './SideCrop.tsx'
 import type { Size } from '../lib/geometry.ts'
 import { DEFAULT_BLEED } from '../lib/geometry.ts'
 import { cropAreaSize } from '../lib/crop.ts'
@@ -13,7 +12,9 @@ const translate = createTranslator(en, 'en')
 type CardEditorProps = {
   card: Card
   side: CardSide
-  backPanel?: ReactNode
+  openTool?: CropTool | null
+  onOpenToolChange: (tool: CropTool | null) => void
+  pulse: number
   cardSize: Size
   errors: Record<CardSide, string | undefined>
   onCardChange: (card: Card) => void
@@ -34,7 +35,9 @@ type CardEditorProps = {
 export default function CardEditor({
   card,
   side,
-  backPanel,
+  openTool,
+  onOpenToolChange,
+  pulse,
   cardSize,
   errors,
   onCardChange,
@@ -54,62 +57,45 @@ export default function CardEditor({
   const backgroundKey = side === 'front' ? 'frontBackground' : 'backBackground'
   const sideBackground = card[backgroundKey]
   const bleedControls = (
-    <section className="space-y-3 rounded-xl border border-[#2c3547] bg-[#10141c] p-3">
-      <h3 className="text-sm font-semibold">{translate('cardEditor.bleed.title')}</h3>
-      <fieldset>
+    <>
+      <fieldset className="shrink-0">
         <legend className="sr-only">{translate('cardEditor.bleed.mode')}</legend>
-        <div className="flex flex-wrap gap-2">
-          <button
-            className={`btn min-h-11 ${card.bleedMode === 'IMAGE' ? 'btn-primary' : 'btn-outline'}`}
-            type="button"
-            aria-pressed={card.bleedMode === 'IMAGE'}
-            onClick={() => onBleedModeChange(card.id, 'IMAGE')}
-          >
-            {translate('cardEditor.bleed.extendImage')}
-          </button>
-          <button
-            className={`btn min-h-11 ${card.bleedMode === 'COLOR' ? 'btn-primary' : 'btn-outline'}`}
-            type="button"
-            aria-pressed={card.bleedMode === 'COLOR'}
-            onClick={() => onBleedModeChange(card.id, 'COLOR')}
-          >
-            {translate('cardEditor.bleed.solidColor')}
-          </button>
+        <div className="flex gap-2">
+          {(['IMAGE', 'COLOR'] as const).map((mode) => (
+            <button
+              key={mode}
+              className={`btn min-h-11 min-w-0 flex-1 px-2 ${card.bleedMode === mode ? 'btn-primary' : 'btn-outline'}`}
+              type="button"
+              aria-pressed={card.bleedMode === mode}
+              onClick={() => onBleedModeChange(card.id, mode)}
+            >
+              {translate(
+                mode === 'IMAGE'
+                  ? 'cardEditor.bleed.extendImage'
+                  : 'cardEditor.bleed.solidColor',
+              )}
+            </button>
+          ))}
+          {card.bleedMode === 'COLOR' && (
+            <input
+              className="input input-bordered h-11 w-14 shrink-0 p-1"
+              type="color"
+              aria-label={translate('cardEditor.bleed.color')}
+              value={card.bleedColor}
+              onChange={(event) =>
+                onCardChange({ ...card, bleedColor: event.currentTarget.value })
+              }
+            />
+          )}
         </div>
       </fieldset>
-      {card.bleedMode === 'COLOR' && (
-        <label className="form-control w-fit">
-          <span className="label-text mb-1">{translate('cardEditor.bleed.color')}</span>
-          <input
-            className="input input-bordered h-12 w-20 p-1"
-            type="color"
-            value={card.bleedColor}
-            onChange={(event) =>
-              onCardChange({ ...card, bleedColor: event.currentTarget.value })
-            }
-          />
-        </label>
-      )}
-      <p className="text-sm text-[#a3adc2]">
-        {translate('cardEditor.bleed.summary', { bleed: DEFAULT_BLEED })}
-      </p>
-      <p className="text-sm text-[#a3adc2]">
-        {translate('cardEditor.bleed.cropArea', {
-          width: area.width,
-          height: area.height,
-        })}
-      </p>
-      <p className="text-sm text-[#a3adc2]">
-        {translate('cardEditor.bleed.cardSize', {
-          width: cardSize.width,
-          height: cardSize.height,
-        })}
-      </p>
-    </section>
+      <p className="text-sm text-[#a3adc2]">{translate('cardEditor.bleed.explain')}</p>
+      <p className="text-sm text-[#a3adc2]">{translate('cardEditor.cutLineHint')}</p>
+    </>
   )
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <SideCrop
         key={`${side}-${source ?? 'empty'}`}
         card={card}
@@ -125,10 +111,11 @@ export default function CardEditor({
         bleed={DEFAULT_BLEED}
         background={sideBackground}
         error={errors[side]}
-        showHeading={false}
-        compact
-        extraControls={backPanel}
-        advancedControls={bleedControls}
+        fill
+        openTool={openTool}
+        onOpenToolChange={onOpenToolChange}
+        pulse={pulse}
+        bleedControls={bleedControls}
         onImageSelect={onImageSelect}
         onImageRemove={onImageRemove}
         onCropChange={onCropChange}
@@ -143,7 +130,8 @@ export default function CardEditor({
         }}
         onBackgroundChange={(selectedSide, color) => {
           const key = selectedSide === 'front' ? 'frontBackground' : 'backBackground'
-          onCardChange({ ...card, [key]: { ...card[key], color } })
+          // Choosing a color also turns the background on.
+          onCardChange({ ...card, [key]: { enabled: true, color } })
         }}
       />
     </div>

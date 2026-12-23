@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -23,8 +24,13 @@ import { getImageType } from '../lib/imageType.ts'
 import { loadImageSize, renderCrop } from '../lib/renderCrop.ts'
 import { isSvgFile } from '../lib/vectorSource.ts'
 import {
-  canRedo as historyCanRedo,
-  canUndo as historyCanUndo,
+  canRedoInScope,
+  canUndoInScope,
+  historyPosition,
+  openScope,
+  type HistoryScope,
+} from '../lib/historyScope.ts'
+import {
   commit as commitHistory,
   createHistory,
   redo as redoHistory,
@@ -99,6 +105,8 @@ export function useCards({
     createHistory({ cards, settings }),
   )
   const historyRef = useRef(history)
+  const [scope, setScope] = useState<HistoryScope>()
+  const scopeRef = useRef(scope)
   const settingsRef = useRef(settings)
   const beforeSelectionBySnapshot = useRef(
     new WeakMap<History['present'], string>(),
@@ -213,15 +221,37 @@ export function useCards({
     return updatedSettings
   }
 
+  const updateScope = useCallback((nextScope: HistoryScope | undefined) => {
+    scopeRef.current = nextScope
+    setScope(nextScope)
+  }, [])
+
+  // Until the returned function is called, undo and redo reach only new edits.
+  const openHistoryScope = useCallback(() => {
+    // Do not merge the next edit into an edit made before this point.
+    historyRef.current = { ...historyRef.current, lastCommit: undefined }
+    updateScope(openScope(historyRef.current))
+    return () => updateScope(undefined)
+  }, [updateScope])
+
   function restoreHistory(direction: 'undo' | 'redo') {
     if (isHistoryBusy()) return
     const previousHistory = historyRef.current
+    const currentScope = scopeRef.current
+    const allowed = direction === 'undo' ? canUndoInScope : canRedoInScope
+    if (!allowed(previousHistory, currentScope)) return
     const nextHistory =
       direction === 'undo'
         ? undoHistory(previousHistory)
         : redoHistory(previousHistory)
     if (nextHistory === previousHistory) return
 
+    if (currentScope) {
+      updateScope({
+        ...currentScope,
+        redoDepth: currentScope.redoDepth + (direction === 'undo' ? 1 : -1),
+      })
+    }
     onHistoryRestore()
     const selected =
       direction === 'undo'
@@ -431,9 +461,8 @@ export function useCards({
     const nextCards = cardsRef.current.map((card) =>
       card.id === currentCard.id ? nextCard : card,
     )
-    replaceCards(nextCards, {
-      coalesceKey: `${currentCard.id}:${side}Crop`,
-    })
+    // Each call is one finished gesture, so each call is one undo step.
+    replaceCards(nextCards)
     if (currentCard[processedKey]) {
       releaseUnusedUrls([currentCard[processedKey]], nextCards)
     }
@@ -587,8 +616,10 @@ export function useCards({
     commitSettings,
     undo: () => restoreHistory('undo'),
     redo: () => restoreHistory('redo'),
-    canUndo: historyCanUndo(history),
-    canRedo: historyCanRedo(history),
+    canUndo: canUndoInScope(history, scope),
+    canRedo: canRedoInScope(history, scope),
+    historyPosition: historyPosition(history),
+    openHistoryScope,
     beginCardOperation,
     isCurrentCardOperation,
     updateCard,
