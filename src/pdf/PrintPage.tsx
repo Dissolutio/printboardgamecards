@@ -6,6 +6,8 @@ import type { Size } from '../lib/geometry.ts'
 import type { Placement } from '../lib/layout.ts'
 import type { Card, CardSide } from '../types.ts'
 
+const CUT_MARK_EDGE = 0.5
+
 type PrintPageProps = {
   placements: Placement[]
   cards: Card[]
@@ -51,8 +53,20 @@ export default function PrintPage({
           ),
         )}
       {drawCropMarks &&
-        denseCutMarks(placements.filter(({ edges }) => edges)).map(
-          (mark, index) => (
+        denseCutMarks(placements.filter(({ edges }) => edges)).flatMap(
+          (mark, index) => [
+            // A white edge keeps the mark visible on dark bleed.
+            <View
+              key={`cut-mark-edge-${index}`}
+              style={{
+                position: 'absolute',
+                left: mark.left - CUT_MARK_EDGE,
+                top: mark.top - CUT_MARK_EDGE,
+                width: mark.width + 2 * CUT_MARK_EDGE,
+                height: mark.height + 2 * CUT_MARK_EDGE,
+                backgroundColor: '#ffffff',
+              }}
+            />,
             <View
               key={`cut-mark-${index}`}
               style={{
@@ -60,8 +74,8 @@ export default function PrintPage({
                 ...mark,
                 backgroundColor: '#000000',
               }}
-            />
-          ),
+            />,
+          ],
         )}
     </>
   )

@@ -271,7 +271,7 @@ export const en: Catalog = {
   'print.twoSided.on': 'On, flip on long edge',
   'print.twoSided.off': 'Off for gluing',
   'print.align.title': 'Fronts and backs not lined up?',
-  'print.align.hint': 'Most printers are fine for hand cutting.',
+  'print.align.hint': 'Calibrate your printer with one test page.',
   'print.align.button': 'Align',
   'print.more': 'More',
   'print.more.close': 'Close more settings',
