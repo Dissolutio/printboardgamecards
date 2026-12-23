@@ -250,18 +250,13 @@ a:hover {
 }
 
 .print-dialog-panel {
-  height: min(660px, 90vh);
+  height: min(810px, 90vh);
 }
 
 @media (min-width: 700px) {
-  .print-dialog-panel:has(.print-flow-step-1) {
-    width: min(680px, calc(100vw - 32px));
-    height: min(412px, 90vh);
-    max-width: 680px;
-  }
-
-  .print-dialog-panel:has(.print-flow-step-2) {
-    height: min(810px, 90vh);
+  .print-dialog-panel {
+    width: min(1060px, calc(100vw - 32px));
+    max-width: 1060px;
   }
 
   .print-dialog-panel > header {

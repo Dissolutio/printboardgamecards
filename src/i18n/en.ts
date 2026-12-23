@@ -186,12 +186,12 @@ export const en: Catalog = {
   'print.step.next': 'Next',
   'print.step.back': 'Back',
   'print.step.cut.title': 'How will you cut?',
-  'print.step.printer.title': 'Get your printer ready.',
-  'print.step.pages.title': 'Your pages.',
+  'print.step.printer.title': 'Get your printer ready',
+  'print.step.pages.title': 'Your pages',
   'print.pageDrawing.label': 'Page {number}',
   'print.pageCount': {
-    one: '{count} sheet of paper',
-    other: '{count} sheets of paper',
+    one: 'sheet of paper',
+    other: 'sheets of paper',
   },
   'print.pagesForCards': {
     one: '{sheets} {sheetUnit} of paper for {cards} card',

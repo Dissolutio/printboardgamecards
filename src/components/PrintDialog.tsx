@@ -21,7 +21,10 @@ import { createTranslator } from '../i18n/messages.ts'
 import { en } from '../i18n/en.ts'
 import {
   missingCardsWarning,
+  printableCardCount,
   restoreAlignButtonFocus,
+  showCardOrientation,
+  twoSidedWindowSetting,
 } from '../hooks/printDialogUtils.ts'
 import { Dialog } from './Dialog.tsx'
 import CalibrationPanel from './CalibrationPanel.tsx'
@@ -110,23 +113,32 @@ function PageSummary({
   illustrations,
   paper,
   cards,
+  mode,
   sheets,
   pageCountLabel,
   pageCountForCardsLabel,
   locale,
+  largePages = false,
 }: {
   illustrations: Array<{ page: PreviewPage; side: CardSide }>
   paper: Size
   cards: Card[]
+  mode: PrintMode
   sheets: number
   pageCountLabel: string
   pageCountForCardsLabel: string
   locale: string
+  largePages?: boolean
 }) {
   return (
     <div className="flex items-start justify-center gap-3 md:grid md:grid-cols-2 md:items-center md:gap-x-4 md:gap-y-2">
       {illustrations.map(({ page, side }, index) => (
-        <div className="w-[34%] max-w-36 min-w-20 md:w-full md:max-w-[130px] md:min-w-0 md:justify-self-center" key={`${side}-${index}`}>
+        <div
+          className={`w-[34%] max-w-36 min-w-20 md:w-full md:min-w-0 md:justify-self-center ${
+            largePages ? 'md:max-w-[220px]' : 'md:max-w-[130px]'
+          }`}
+          key={`${side}-${index}`}
+        >
           <PageDrawing
             page={page}
             paper={paper}
@@ -134,7 +146,15 @@ function PageSummary({
             sideOverride={side}
           />
           <p className="mt-1 text-center text-xs text-base-content/60">
-            {translate(side === 'front' ? 'print.frontSide' : 'print.backSide')}
+            {translate(
+              mode === 'ONE_SIDE_GLUE'
+                ? side === 'front'
+                  ? 'print.fronts'
+                  : 'print.backs'
+                : side === 'front'
+                  ? 'print.frontSide'
+                  : 'print.backSide',
+            )}
           </p>
         </div>
       ))}
@@ -144,6 +164,23 @@ function PageSummary({
         </strong>
         <span className="md:hidden">{pageCountLabel}</span>
         <span className="hidden md:inline">{pageCountForCardsLabel}</span>
+      </p>
+    </div>
+  )
+}
+
+export function PrintWindowSettings({ printMode }: { printMode: PrintMode }) {
+  return (
+    <div className="divide-y divide-base-300 rounded-[10px] border border-base-300 bg-[#1f2633] px-3">
+      <p className="flex min-h-12 items-center justify-between gap-3 text-sm">
+        <span className="text-base-content/70">{translate('print.scale')}</span>
+        <strong>{translate('print.scale.value')}</strong>
+      </p>
+      <p className="flex min-h-12 items-center justify-between gap-3 text-sm">
+        <span className="text-base-content/70">
+          {translate('print.twoSided')}
+        </span>
+        <strong>{twoSidedWindowSetting(printMode)}</strong>
       </p>
     </div>
   )
@@ -193,12 +230,13 @@ function PrintFlowDialog({
   )
   const summary = summaries[printMode]
   const illustrations = sideIllustrations(pages, printMode)
+  const cardsToPrint = printableCardCount(cardCount, missingCardCount)
   const pageCountLabel = translate('print.pageCount', {
     count: summary.sheets,
   })
   const pageCountForCardsLabel = translate('print.pagesForCards.label', {
-    count: cardCount,
-    cards: formatNumber(cardCount, locale),
+    count: cardsToPrint,
+    cards: formatNumber(cardsToPrint, locale),
     sheetUnit: translate(
       summary.sheets === 1 ? 'print.unit.sheet' : 'print.unit.sheets',
     ),
@@ -270,15 +308,17 @@ function PrintFlowDialog({
           </div>
 
           {step === 1 && (
-            <div className="print-flow-step-1 grid min-h-0 flex-1 content-start gap-15 overflow-hidden px-4 pb-4 sm:px-5 md:grid-cols-2 md:items-center md:content-normal md:gap-4">
+            <div className="print-flow-step-1 grid min-h-0 flex-1 content-start gap-6 overflow-hidden px-4 pb-4 sm:px-5 md:grid-cols-2 md:items-center md:content-normal md:gap-6">
               <PageSummary
                 illustrations={illustrations}
                 paper={paper}
                 cards={cards}
+                mode={printMode}
                 sheets={summary.sheets}
                 pageCountLabel={pageCountLabel}
                 pageCountForCardsLabel={pageCountForCardsLabel}
                 locale={locale}
+                largePages
               />
               <PrintSettingsPanel
                 printMode={printMode}
@@ -301,175 +341,151 @@ function PrintFlowDialog({
           )}
 
           {step === 2 && (
-            <div
-              className={`print-flow-step-2 min-h-0 flex-1 px-4 pb-4 sm:px-5 ${
-                moreOpen ? 'overflow-y-auto' : 'overflow-hidden'
-              }`}
-            >
-              <div className="mb-[52px] md:mb-4">
-                <PageSummary
-                  illustrations={illustrations}
-                  paper={paper}
-                  cards={cards}
-                  sheets={summary.sheets}
-                  pageCountLabel={pageCountLabel}
-                  pageCountForCardsLabel={pageCountForCardsLabel}
-                  locale={locale}
-                />
-              </div>
-              <h3 className="mb-2 text-sm font-semibold">
-                {translate('print.paper')}
-              </h3>
-              <div className="grid grid-cols-2 gap-2">
-                {PAPER_NAMES.map((paperOption) => (
-                  <button
-                    key={paperOption}
-                    aria-pressed={paperName === paperOption}
-                    className={`min-h-12 rounded-[10px] border-2 px-2 font-semibold ${
-                      paperName === paperOption
-                        ? 'border-[#8f7bff] bg-[#1f2633]'
-                        : 'border-base-300 bg-[#1f2633]'
-                    }`}
-                    type="button"
-                    disabled={disabled || loadingProject}
-                    onClick={() => onPaperChange(paperOption)}
-                  >
-                    {translate(
-                      paperOption === 'LETTER'
-                        ? 'print.paper.letter'
-                        : 'print.paper.a4',
-                    )}
-                  </button>
-                ))}
-              </div>
-              <h3 className="mb-2 mt-4 text-sm font-semibold">
-                {translate('print.windowSettings')}
-              </h3>
-              <div className="divide-y divide-base-300 rounded-[10px] border border-base-300 bg-[#1f2633] px-3">
-                <p className="flex min-h-12 items-center justify-between gap-3 text-sm">
-                  <span className="text-base-content/70">
-                    {translate('print.scale')}
-                  </span>
-                  <strong>{translate('print.scale.value')}</strong>
-                </p>
-                <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 text-sm">
-                  <span className="text-base-content/70">
-                    {translate('print.twoSided')}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <span>
-                      {translate(
-                        printMode === 'ONE_SIDE_GLUE'
-                          ? 'print.twoSided.off'
-                          : 'print.twoSided.on',
-                      )}
-                    </span>
-                    <input
-                      className="toggle toggle-secondary"
-                      type="checkbox"
-                      checked={printMode !== 'ONE_SIDE_GLUE'}
-                      disabled={disabled}
-                      onChange={(event) =>
-                        onPrintModeChange(
-                          event.currentTarget.checked
-                            ? 'TWO_SIDES_HAND'
-                            : 'ONE_SIDE_GLUE',
-                        )
-                      }
-                    />
-                  </span>
-                </label>
-              </div>
-              {printMode !== 'ONE_SIDE_GLUE' && (
-                <div className="mt-3 flex min-h-[84px] items-center justify-between gap-2 rounded-[10px] border border-base-300 p-3">
-                  <div>
-                    <p className="m-0 text-sm font-semibold">
-                      {translate('print.align.title')}
-                    </p>
-                    <p className="m-0 text-xs text-base-content/70">
-                      {translate('print.align.hint')}
-                    </p>
-                  </div>
-                  <button
-                    ref={alignButtonRef}
-                    className="btn btn-outline min-h-11 shrink-0 border-secondary text-secondary"
-                    type="button"
-                    onClick={() => {
-                      setStep(2)
-                      setMoreOpen(false)
-                      onCalibrationOpen()
-                    }}
-                    data-align-button
-                  >
-                    {translate('print.align.button')}
-                  </button>
-                </div>
-              )}
-              <button
-                aria-expanded={moreOpen}
-                aria-label={translate(
-                  moreOpen ? 'print.more.close' : 'print.more',
-                )}
-                className="btn btn-ghost mt-3 min-h-11 px-2"
-                type="button"
-                onClick={() => setMoreOpen((isOpen) => !isOpen)}
+            <div className="print-flow-step-2 min-h-0 flex-1 overflow-hidden px-4 pb-4 sm:px-5">
+              <div
+                className={`h-full min-h-0 ${
+                  moreOpen ? 'overflow-y-auto' : 'overflow-hidden'
+                } md:grid md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-6`}
               >
-                {translate('print.more')}
-                <span aria-hidden="true">{moreOpen ? '−' : '+'}</span>
-              </button>
-              {moreOpen && (
-                <div className="mt-2 space-y-3 rounded-[10px] border border-base-300 p-3">
-                  <label className="form-control">
-                    <span className="label-text mb-1">
-                      {translate('print.orientation')}
-                    </span>
-                    <select
-                      className="select select-bordered min-h-11 w-full"
-                      value={pieceOrientation}
-                      disabled={disabled || loadingProject}
-                      onChange={(event) =>
-                        onPieceOrientationChange(event.currentTarget.value)
-                      }
-                    >
-                      <option value="AUTO">
-                        {translate('deck.print.orientation.autoLabel', {
-                          orientation: translate(
-                            autoSummary.rotated
-                              ? 'print.orientation.landscape'
-                              : 'print.orientation.portrait',
-                          ),
-                          count: autoSummary.cardsPerPage,
-                        })}
-                      </option>
-                      <option value="UPRIGHT">
-                        {translate('print.orientation.portrait')}
-                      </option>
-                      <option value="ROTATED">
-                        {translate('print.orientation.landscape')}
-                      </option>
-                    </select>
-                  </label>
-                  <label className="form-control">
-                    <span className="label-text mb-1">
-                      {translate('print.printer')}
-                    </span>
-                    <select
-                      className="select select-bordered min-h-11 w-full"
-                      value={activeProfile.id}
-                      disabled={disabled}
-                      onChange={(event) =>
-                        onSelectPrinter(event.currentTarget.value)
-                      }
-                    >
-                      {printerProfiles.profiles.map((profile) => (
-                        <option key={profile.id} value={profile.id}>
-                          {profile.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                <div className="mb-[52px] md:mb-0">
+                  <PageSummary
+                    illustrations={illustrations}
+                    paper={paper}
+                    cards={cards}
+                    mode={printMode}
+                    sheets={summary.sheets}
+                    pageCountLabel={pageCountLabel}
+                    pageCountForCardsLabel={pageCountForCardsLabel}
+                    locale={locale}
+                    largePages
+                  />
                 </div>
-              )}
+                <div className="min-w-0 md:min-h-0 md:overflow-y-auto">
+                  <h3 className="mb-2 text-sm font-semibold">
+                    {translate('print.paper')}
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2">
+                    {PAPER_NAMES.map((paperOption) => (
+                      <button
+                        key={paperOption}
+                        aria-pressed={paperName === paperOption}
+                        className={`min-h-12 rounded-[10px] border-2 px-2 font-semibold ${
+                          paperName === paperOption
+                            ? 'border-[#8f7bff] bg-[#1f2633]'
+                            : 'border-base-300 bg-[#1f2633]'
+                        }`}
+                        type="button"
+                        disabled={disabled || loadingProject}
+                        onClick={() => onPaperChange(paperOption)}
+                      >
+                        {translate(
+                          paperOption === 'LETTER'
+                            ? 'print.paper.letter'
+                            : 'print.paper.a4',
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  <h3 className="mb-2 mt-4 text-sm font-semibold">
+                    {translate('print.windowSettings')}
+                  </h3>
+                  <PrintWindowSettings printMode={printMode} />
+                  {printMode !== 'ONE_SIDE_GLUE' && (
+                    <div className="mt-3 flex min-h-[84px] items-center justify-between gap-2 rounded-[10px] border border-base-300 p-3">
+                      <div>
+                        <p className="m-0 text-sm font-semibold">
+                          {translate('print.align.title')}
+                        </p>
+                        <p className="m-0 text-xs text-base-content/70">
+                          {translate('print.align.hint')}
+                        </p>
+                      </div>
+                      <button
+                        ref={alignButtonRef}
+                        className="btn btn-outline min-h-11 shrink-0 border-secondary text-secondary"
+                        type="button"
+                        onClick={() => {
+                          setStep(2)
+                          setMoreOpen(false)
+                          onCalibrationOpen()
+                        }}
+                        data-align-button
+                      >
+                        {translate('print.align.button')}
+                      </button>
+                    </div>
+                  )}
+                  <button
+                    aria-expanded={moreOpen}
+                    aria-label={translate(
+                      moreOpen ? 'print.more.close' : 'print.more',
+                    )}
+                    className="btn btn-ghost mt-3 min-h-11 px-2"
+                    type="button"
+                    onClick={() => setMoreOpen((isOpen) => !isOpen)}
+                  >
+                    {translate('print.more')}
+                    <span aria-hidden="true">{moreOpen ? '−' : '+'}</span>
+                  </button>
+                  {moreOpen && (
+                    <div className="mt-2 space-y-3 rounded-[10px] border border-base-300 p-3">
+                      {showCardOrientation(printMode) && (
+                        <label className="form-control">
+                          <span className="label-text mb-1">
+                            {translate('print.orientation')}
+                          </span>
+                          <select
+                            className="select select-bordered min-h-11 w-full"
+                            value={pieceOrientation}
+                            disabled={disabled || loadingProject}
+                            onChange={(event) =>
+                              onPieceOrientationChange(
+                                event.currentTarget.value,
+                              )
+                            }
+                          >
+                            <option value="AUTO">
+                              {translate('deck.print.orientation.autoLabel', {
+                                orientation: translate(
+                                  autoSummary.rotated
+                                    ? 'print.orientation.landscape'
+                                    : 'print.orientation.portrait',
+                                ),
+                                count: autoSummary.cardsPerPage,
+                              })}
+                            </option>
+                            <option value="UPRIGHT">
+                              {translate('print.orientation.portrait')}
+                            </option>
+                            <option value="ROTATED">
+                              {translate('print.orientation.landscape')}
+                            </option>
+                          </select>
+                        </label>
+                      )}
+                      <label className="form-control">
+                        <span className="label-text mb-1">
+                          {translate('print.printer')}
+                        </span>
+                        <select
+                          className="select select-bordered min-h-11 w-full"
+                          value={activeProfile.id}
+                          disabled={disabled}
+                          onChange={(event) =>
+                            onSelectPrinter(event.currentTarget.value)
+                          }
+                        >
+                          {printerProfiles.profiles.map((profile) => (
+                            <option key={profile.id} value={profile.id}>
+                              {profile.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           )}
 
