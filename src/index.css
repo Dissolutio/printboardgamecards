@@ -157,16 +157,17 @@ a:hover {
   position: absolute;
   inset: 0;
   z-index: 20;
-  border: 3px solid #8f7bff;
+  border: 4px solid #8f7bff;
   border-radius: 8px;
-  box-shadow: 0 0 10px #8f7bff;
+  box-shadow: 0 0 14px 2px #8f7bff;
   opacity: 0;
   pointer-events: none;
-  animation: edit-pulse 350ms ease-in-out 2;
+  animation: edit-pulse 900ms ease-out;
 }
 
 @keyframes edit-pulse {
-  50% {
+  12%,
+  55% {
     opacity: 1;
   }
 }

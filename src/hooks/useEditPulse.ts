@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { changedSides, onlyColorChanged } from '../lib/editChange.ts'
 import type { Card, CardSide } from '../types.ts'
 
-const PULSE_MS = 750
+const PULSE_MS = 950
 const COLOR_SETTLE_MS = 450
 
 // Returns a new non-zero number for a short time after each visible edit,
