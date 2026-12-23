@@ -95,6 +95,32 @@ describe('CardEditorDialog', () => {
 
     expect(markup).toContain('aria-labelledby="card-editor-tab-back"')
     expect(markup).toContain('id="card-editor-tab-back" aria-selected="true"')
+    expect(markup).not.toContain('Use this back on every card')
+  })
+
+  it('shows back sharing only for a pictured back in a multi-card deck', () => {
+    const shared = renderDialog(
+      [makeCard('card-1'), makeCard('card-2')],
+      'card-1',
+      true,
+      'back',
+    )
+    const plainColorBack = {
+      ...makeCard('color-card', undefined),
+      backSrc: undefined,
+      backCrop: undefined,
+      backProcessedSrc: undefined,
+      backBackground: { enabled: true, color: '#123456' },
+    }
+    const colorMarkup = renderDialog(
+      [plainColorBack, makeCard('card-2')],
+      'color-card',
+      true,
+      'back',
+    )
+
+    expect(shared).toContain('Use this back on every card')
+    expect(colorMarkup).not.toContain('Use this back on every card')
   })
 
   it('updates the displayed position when a neighboring card is selected', () => {
@@ -165,14 +191,28 @@ describe('CardEditorDialog', () => {
     expect(markup).toContain('aria-selected="true"')
   })
 
+  it('offers color controls and picture replacement for a plain-color side', () => {
+    const card = {
+      ...makeEmptyCard('color-card'),
+      frontBackground: { enabled: true, color: '#123456' },
+    }
+    const markup = renderDialog([card], 'color-card')
+
+    expect(markup).toContain('aria-label="Color"')
+    expect(markup).toContain('Choose a picture instead')
+    expect(markup).toContain('Remove color')
+    expect(markup).not.toContain('Use a plain color')
+  })
+
   it('keeps advanced crop and bleed controls behind More', () => {
     const markup = renderDialog([makeCard('card-1')], 'card-1')
 
     expect(markup).toContain('>More</summary>')
     expect(markup).toContain('>Fit</button>')
     expect(markup).toContain('>Fill card</button>')
-    expect(markup).toContain('This crop is below 200 DPI and may print blurry.')
+    expect(markup).toContain('May print blurry.')
     expect(markup).toContain('Dashes show the cut line.')
+    expect(markup).toContain('Close more controls')
     expect(markup).not.toMatch(/<details[^>]* open="">/)
 
     const sharpMarkup = renderDialog(

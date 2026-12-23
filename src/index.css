@@ -80,19 +80,87 @@ a:hover {
   outline-offset: 2px;
 }
 
-[data-shared-dialog-panel]:has([role="tablist"][aria-label="Card side"]) > header {
+.card-editor-dialog {
+  position: relative;
+  max-width: min(920px, calc(100vw - 32px));
+}
+
+.card-editor-dialog > header {
   display: none;
 }
 
-@media (min-width: 700px) {
-  [data-shared-dialog-panel]:has([role="tablist"][aria-label="Card side"]) {
-    max-width: 36.5rem;
-  }
+.card-editor-dialog-body {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.card-editor-more-sheet {
+  overscroll-behavior: contain;
+}
+
+.card-editor-zoom-slider {
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  appearance: none;
+  background: transparent;
+}
+
+.card-editor-zoom-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #6a48f5 0,
+    #6a48f5 var(--range-progress),
+    #2c3547 var(--range-progress),
+    #2c3547 100%
+  );
+}
+
+.card-editor-zoom-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #6a48f5 0,
+    #6a48f5 var(--range-progress),
+    #2c3547 var(--range-progress),
+    #2c3547 100%
+  );
+}
+
+.card-editor-zoom-slider::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: #8f7bff;
+}
+
+.card-editor-zoom-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: #8f7bff;
 }
 
 @media (max-width: 699px) {
-  [data-shared-dialog-panel]:has([role="tablist"][aria-label="Card side"]) > div {
-    padding: 8px 16px;
+  .card-editor-dialog {
+    max-width: none;
+  }
+
+  .card-editor-dialog-body {
+    padding: 0 16px 8px;
+  }
+
+  .card-editor-dialog .cropper-workspace {
+    height: min(46vh, 400px) !important;
+    max-height: 46vh !important;
   }
 }
 

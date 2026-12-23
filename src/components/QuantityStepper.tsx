@@ -43,7 +43,7 @@ export default function QuantityStepper({
         −
       </button>
       <output
-        className="join-item min-w-14 px-2 text-center text-xs"
+        className="join-item inline-flex h-11 min-w-16 items-center justify-center whitespace-nowrap border-y border-[#2c3547] bg-[#1f2633] px-2 text-center text-xs"
         aria-label={quantityLabel(quantity)}
       >
         {quantityLabel(quantity)}

@@ -9,6 +9,7 @@ import type { Size } from '../lib/geometry.ts'
 import { hasBackground } from '../lib/piece.ts'
 import type { BleedMode, Card, CardSide } from '../types.ts'
 import type { useCards } from '../hooks/useCards.ts'
+import { cardTileForFocus } from './dialogFocus.ts'
 
 const translate = createTranslator(en, 'en')
 
@@ -91,6 +92,7 @@ export default function CardEditorDialog({
     front: null,
     back: null,
   })
+  const menuRef = useRef<HTMLDetailsElement>(null)
   const wasOpen = useRef(open)
   const cardIndex = cards.findIndex((card) => card.id === selectedId)
   const card = cards[cardIndex]
@@ -102,17 +104,30 @@ export default function CardEditorDialog({
 
   useEffect(() => {
     if (wasOpen.current && !open) {
-      const cardGridLabel = translate('deck.grid.label')
-      const grid = Array.from(
-        document.querySelectorAll<HTMLElement>('[aria-label]'),
-      ).find((element) => element.getAttribute('aria-label') === cardGridLabel)
       const indexToFocus = cardIndex >= 0 ? cardIndex : 0
       window.requestAnimationFrame(() => {
-        grid?.querySelectorAll<HTMLButtonElement>('button')[indexToFocus]?.focus()
+        const tiles = document.querySelectorAll<HTMLButtonElement>('[data-card-tile]')
+        cardTileForFocus(tiles, selectedId, indexToFocus)?.focus()
       })
     }
     wasOpen.current = open
-  }, [cardIndex, open])
+  }, [cardIndex, open, selectedId])
+
+  useEffect(() => {
+    if (!open) return
+
+    function closeMenuOutside(event: PointerEvent) {
+      if (
+        menuRef.current?.open &&
+        !menuRef.current.contains(event.target as Node)
+      ) {
+        menuRef.current.open = false
+      }
+    }
+
+    document.addEventListener('pointerdown', closeMenuOutside)
+    return () => document.removeEventListener('pointerdown', closeMenuOutside)
+  }, [open])
 
   if (!card || cardIndex < 0) return null
 
@@ -154,6 +169,7 @@ export default function CardEditorDialog({
   }
 
   async function handleDelete(cardId: string) {
+    if (menuRef.current) menuRef.current.open = false
     const confirmed = await confirm({
       title: translate('cardEditor.delete.title'),
       message: translate('cardEditor.delete.message'),
@@ -166,7 +182,9 @@ export default function CardEditorDialog({
   }
 
   const backPanel =
-    side === 'back' ? (
+    side === 'back' &&
+    cards.length > 1 &&
+    Boolean(card.backSrc && card.backCrop) ? (
       <BackUsePanel
         card={card}
         count={backSourceCount}
@@ -182,6 +200,8 @@ export default function CardEditorDialog({
       onClose={onClose}
       title={title}
       fullScreenOnPhone
+      panelClassName="card-editor-dialog"
+      bodyClassName="card-editor-dialog-body"
       footer={
         <div className="flex items-center gap-2">
           <span className="text-sm text-[#a3adc2]">
@@ -238,7 +258,16 @@ export default function CardEditorDialog({
           >
             ›
           </button>
-          <details className="dropdown dropdown-end">
+          <details
+            ref={menuRef}
+            className="dropdown dropdown-end"
+            onKeyDownCapture={(event) => {
+              if (event.key !== 'Escape') return
+              event.preventDefault()
+              event.stopPropagation()
+              if (menuRef.current) menuRef.current.open = false
+            }}
+          >
             <summary
               className="btn min-h-11 w-11 list-none border border-[#2c3547] bg-transparent p-0 text-xl"
               aria-label={translate('cardEditor.menu')}
@@ -248,16 +277,20 @@ export default function CardEditorDialog({
             <ul className="menu dropdown-content z-30 mt-2 w-48 rounded-box border border-[#2c3547] bg-[#1f2633] p-2 shadow">
               <li>
                 <button
+                  className="min-h-11"
                   type="button"
                   disabled={disabled}
-                  onClick={() => handleDuplicateCard(card.id)}
+                  onClick={() => {
+                    if (menuRef.current) menuRef.current.open = false
+                    handleDuplicateCard(card.id)
+                  }}
                 >
                   {translate('cardEditor.footer.duplicate')}
                 </button>
               </li>
               <li>
                 <button
-                  className="text-[#ff7aa2]"
+                  className="min-h-11 text-[#ff7aa2]"
                   type="button"
                   disabled={disabled}
                   onClick={() => void handleDelete(card.id)}

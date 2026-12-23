@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  cardTileForFocus,
   handleTopmostDialogEscape,
   keepDialogFocusInside,
 } from './dialogFocus.ts'
@@ -47,5 +48,13 @@ describe('shared Dialog focus behavior', () => {
     )
     expect(closeConfirm).toHaveBeenCalledOnce()
     expect(event.preventDefault).toHaveBeenCalledOnce()
+  })
+
+  it('returns focus to the tile of the last card shown', () => {
+    const first = { dataset: { cardId: 'card-1' } }
+    const lastShown = { dataset: { cardId: 'card-3' } }
+
+    expect(cardTileForFocus([first, lastShown], 'card-3', 0)).toBe(lastShown)
+    expect(cardTileForFocus([first], 'deleted-card', 0)).toBe(first)
   })
 })

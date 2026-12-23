@@ -3,6 +3,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type DragEvent,
   type ReactNode,
 } from 'react'
@@ -67,12 +68,26 @@ export type SideCropProps = {
   showImageActions?: boolean
   showHeading?: boolean
   compact?: boolean
+  seedMissingCrop?: boolean
   extraControls?: ReactNode
   advancedControls?: ReactNode
 }
 
 function asCrop(area: Area): PixelCropRect {
   return { x: area.x, y: area.y, width: area.width, height: area.height }
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function seededMissingCrop(
+  crop: PixelCropRect | undefined,
+  mediaSize: Pick<MediaSize, 'naturalWidth' | 'naturalHeight'>,
+  areaSize: Size,
+): PixelCropRect | undefined {
+  if (crop) return undefined
+  return centeredMaximumCrop(
+    { width: mediaSize.naturalWidth, height: mediaSize.naturalHeight },
+    areaSize,
+  )
 }
 
 export function SideCrop({
@@ -99,13 +114,17 @@ export function SideCrop({
   showImageActions = true,
   showHeading = true,
   compact = false,
+  seedMissingCrop = false,
   extraControls,
   advancedControls,
 }: SideCropProps) {
   const workspaceRef = useRef<HTMLDivElement>(null)
+  const morePanelRef = useRef<HTMLDetailsElement>(null)
+  const moreSummaryRef = useRef<HTMLElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
   const renderId = useRef(0)
   const latestCrop = useRef<PixelCropRect | undefined>(undefined)
+  const seededCrop = useRef(false)
   const sliderChanging = useRef(false)
   const userActionInProgress = useRef(false)
   const zoomCommitFrame = useRef<number | undefined>(undefined)
@@ -114,6 +133,7 @@ export function SideCrop({
   const [zoom, setZoom] = useState(1)
   const [zoomInput, setZoomInput] = useState('1.00')
   const [mediaSize, setMediaSize] = useState<MediaSize | undefined>(undefined)
+  const [moreOpen, setMoreOpen] = useState(false)
   const aspect = areaWidth / areaHeight
   const visibleBackground = backgroundFor(card, side)
   const sideHasBackground = hasBackground(card, side)
@@ -155,6 +175,27 @@ export function SideCrop({
     return () => observer.disconnect()
   }, [])
 
+  useEffect(() => {
+    if (!moreOpen) return
+
+    function closeMoreOutside(event: PointerEvent) {
+      if (
+        morePanelRef.current &&
+        !morePanelRef.current.contains(event.target as Node)
+      ) {
+        setMoreOpen(false)
+      }
+    }
+
+    document.addEventListener('pointerdown', closeMoreOutside)
+    return () => document.removeEventListener('pointerdown', closeMoreOutside)
+  }, [moreOpen])
+
+  function closeMore() {
+    setMoreOpen(false)
+    window.requestAnimationFrame(() => moreSummaryRef.current?.focus())
+  }
+
   useEffect(
     () => () => {
       renderId.current += 1
@@ -189,6 +230,71 @@ export function SideCrop({
 
   function handleMediaLoaded(size: MediaSize) {
     setMediaSize(size)
+    if (seedMissingCrop && !seededCrop.current) {
+      seededCrop.current = true
+      const nextCrop = seededMissingCrop(crop, size, {
+        width: areaWidth,
+        height: areaHeight,
+      })
+      if (nextCrop) commitCrop(nextCrop)
+    }
+  }
+
+  function renderMorePanel(content: ReactNode) {
+    return (
+      <details
+        ref={morePanelRef}
+        open={moreOpen}
+        className="relative z-20"
+        onKeyDownCapture={(event) => {
+          if (event.key !== 'Escape') return
+          event.preventDefault()
+          event.stopPropagation()
+          closeMore()
+        }}
+      >
+        <summary
+          ref={moreSummaryRef}
+          className="btn btn-outline min-h-11 cursor-pointer px-3"
+          aria-expanded={moreOpen}
+          onClick={(event) => {
+            event.preventDefault()
+            setMoreOpen((current) => !current)
+          }}
+        >
+          {translate('cardEditor.more')}
+        </summary>
+        <button
+          className={`fixed inset-0 z-[59] bg-black/40 ${moreOpen ? '' : 'hidden'}`}
+          type="button"
+          aria-label={translate('cardEditor.more.close')}
+          tabIndex={moreOpen ? 0 : -1}
+          onClick={closeMore}
+        />
+        <section
+          className={`card-editor-more-sheet fixed inset-x-0 bottom-0 z-[60] mx-auto flex max-h-[75dvh] w-[min(calc(100vw-2rem),57.5rem)] flex-col overflow-hidden rounded-t-2xl border border-[#2c3547] bg-[#1f2633] p-4 shadow-2xl min-[700px]:bottom-[5vh] min-[700px]:max-h-[80vh] min-[700px]:rounded-2xl ${
+            moreOpen ? '' : 'hidden'
+          }`}
+          aria-label={translate('cardEditor.more')}
+        >
+          <div className="mb-3 flex shrink-0 items-center justify-between border-b border-[#2c3547] pb-2">
+            <h3 className="text-base font-semibold">
+              {translate('cardEditor.more')}
+            </h3>
+            <button
+              className="btn btn-ghost min-h-11 px-3"
+              type="button"
+              onClick={closeMore}
+            >
+              {translate('cardEditor.more.close')}
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
+            {content}
+          </div>
+        </section>
+      </details>
+    )
   }
 
   function selectImage(file: File | undefined) {
@@ -364,7 +470,7 @@ export function SideCrop({
           compact ? 'min-h-0 flex-1' : ''
         } ${
           compact && !source
-            ? 'grid-rows-[auto_1fr] min-[700px]:grid-rows-1'
+            ? 'grid-rows-[1fr_auto] min-[700px]:grid-rows-1'
             : ''
         }`}
       >
@@ -382,11 +488,11 @@ export function SideCrop({
                   height: compact
                     ? showHeading
                       ? 'min(60vh, 520px)'
-                      : 'min(38vh, 360px)'
+                      : 'min(32vh, 320px)'
                     : showHeading
                       ? 'min(70vh, 520px)'
                       : 'min(70vh, 420px)',
-                  maxHeight: compact ? (showHeading ? '60vh' : '38vh') : '70vh',
+                  maxHeight: compact ? (showHeading ? '60vh' : '32vh') : '70vh',
                   backgroundColor: visibleBackground,
                 }}
                 aria-label={translate(
@@ -467,27 +573,31 @@ export function SideCrop({
               </div>
             </>
           ) : (
-            <button
-              className={`mx-auto block w-full max-w-[250px] rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f7bff] ${
-                compact ? 'min-[700px]:max-w-[140px]' : 'lg:max-w-[300px]'
-              } ${
-                compact && !sideHasBackground
-                  ? 'mt-[112px] min-[700px]:mt-6'
-                  : ''
-              }`}
-              type="button"
-              aria-label={translate(chooseImageKey)}
-              onClick={() => imageInputRef.current?.click()}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={handleImageDrop}
-            >
-              <CardFace
-                card={card}
-                side={side}
-                cardSize={cardSize}
-                showBleedRing={bleedMode === 'COLOR'}
-              />
-            </button>
+            <div className="flex h-full min-h-0 items-center justify-center gap-4">
+              <button
+                className="block w-full max-w-[250px] rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f7bff] min-[700px]:max-w-[200px]"
+                type="button"
+                aria-label={translate(chooseImageKey)}
+                onClick={() => imageInputRef.current?.click()}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={handleImageDrop}
+              >
+                <CardFace
+                  card={card}
+                  side={side}
+                  cardSize={cardSize}
+                  showBleedRing={bleedMode === 'COLOR'}
+                />
+              </button>
+              <div className="hidden w-full max-w-[100px] min-[700px]:block">
+                <CardFace
+                  card={card}
+                  side={side === 'front' ? 'back' : 'front'}
+                  cardSize={cardSize}
+                  showBleedRing={bleedMode === 'COLOR'}
+                />
+              </div>
+            </div>
           )}
         </div>
 
@@ -497,31 +607,60 @@ export function SideCrop({
           }`}
         >
           {!source && (
-            <div className={compact ? 'mt-auto space-y-2' : 'space-y-2'}>
-              <button
-                className="btn btn-primary min-h-11 w-full"
-                type="button"
-                onClick={() => imageInputRef.current?.click()}
-              >
-                {translate(chooseImageKey)}
-              </button>
-              <button
-                className="btn btn-outline min-h-11 w-full"
-                type="button"
-                onClick={() => onBackgroundToggle(side, true)}
-              >
-                {translate('cardEditor.background.plain')}
-              </button>
+            <div className="space-y-2">
+              {sideHasBackground ? (
+                <>
+                  <label className="flex min-h-11 items-center gap-3 text-sm">
+                    <span>{translate('cardEditor.background.color')}</span>
+                    <input
+                      className="input input-bordered ml-auto h-11 w-14 p-1"
+                      type="color"
+                      aria-label={translate('cardEditor.background.color')}
+                      value={background.color}
+                      onChange={(event) =>
+                        onBackgroundChange(side, event.currentTarget.value)
+                      }
+                    />
+                  </label>
+                  <button
+                    className="btn btn-outline min-h-11 w-full"
+                    type="button"
+                    onClick={() => imageInputRef.current?.click()}
+                  >
+                    {translate('cardEditor.background.choosePicture')}
+                  </button>
+                  <button
+                    className="btn btn-outline min-h-11 w-full"
+                    type="button"
+                    onClick={() => onBackgroundToggle(side, false)}
+                  >
+                    {translate('cardEditor.background.remove')}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    className="btn btn-primary min-h-11 w-full"
+                    type="button"
+                    onClick={() => imageInputRef.current?.click()}
+                  >
+                    {translate(chooseImageKey)}
+                  </button>
+                  <button
+                    className="btn btn-outline min-h-11 w-full"
+                    type="button"
+                    onClick={() => onBackgroundToggle(side, true)}
+                  >
+                    {translate('cardEditor.background.plain')}
+                  </button>
+                </>
+              )}
             </div>
           )}
           {source && (
             <>
-          <div
-            className={`flex min-h-11 items-center gap-2 ${
-              compact ? 'justify-between' : 'flex-wrap'
-            }`}
-          >
-            <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="flex flex-col gap-1">
+            <div className="flex min-h-6 min-w-0 items-center">
               {!compact && dpi !== undefined && !isVector && (
                 <span
                   className={`badge ${isLowRes(dpi) ? 'badge-warning' : 'badge-success'}`}
@@ -531,7 +670,7 @@ export function SideCrop({
               )}
               {qualityLabel && (
                 <span
-                  className={`whitespace-nowrap text-sm ${
+                  className={`text-sm ${
                     !isVector && dpi !== undefined && isLowRes(dpi)
                       ? 'text-[#ffd978]'
                       : 'text-[#7ee2a8]'
@@ -541,33 +680,12 @@ export function SideCrop({
                 </span>
               )}
             </div>
-            <span className="whitespace-nowrap text-sm text-[#a3adc2]">
-              {translate('cardEditor.cutLineHint')}
-            </span>
-            <details
-              open={!compact}
-              className={
-                compact
-                  ? 'relative z-20'
-                  : 'rounded-xl border border-[#2c3547] bg-[#1f2633] p-3'
-              }
-            >
-              <summary
-                className={
-                  compact
-                    ? 'btn btn-outline min-h-11 cursor-pointer px-3'
-                    : 'min-h-11 cursor-pointer py-2 font-medium'
-                }
-              >
-                {translate('cardEditor.more')}
-              </summary>
-              <div
-                className={
-                  compact
-                    ? 'absolute right-0 top-full z-30 mt-2 max-h-[calc(100dvh-10rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-[#2c3547] bg-[#1f2633] p-3 shadow-xl'
-                    : 'space-y-3 pt-2'
-                }
-              >
+            <div className="flex min-h-11 items-center justify-between gap-2">
+              <span className="text-sm text-[#a3adc2]">
+                {translate('cardEditor.cutLineHint')}
+              </span>
+              {renderMorePanel(
+                <>
                 <button
                   className="btn min-h-11 w-full border border-[#2c3547] bg-[#10141c]"
                   type="button"
@@ -676,13 +794,14 @@ export function SideCrop({
                     {error}
                   </p>
                 )}
-              </div>
-            </details>
+                </>,
+              )}
+            </div>
           </div>
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <span>{translate('cardEditor.zoom')}</span>
             <input
-              className="range range-primary range-sm min-h-11 flex-1"
+              className="range range-primary range-sm card-editor-zoom-slider min-h-11 flex-1"
               type="range"
               min={MIN_ZOOM}
               max={MAX_ZOOM}
@@ -694,6 +813,9 @@ export function SideCrop({
               onBlur={finishZoomInteraction}
               title={translate('cardEditor.zoom.slider')}
               aria-label={translate('cardEditor.zoom.slider')}
+              style={{
+                '--range-progress': `${((zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM)) * 100}%`,
+              } as CSSProperties}
             />
           </label>
           <div className="grid grid-cols-3 gap-2">
@@ -734,14 +856,8 @@ export function SideCrop({
           {!source && sideHasBackground && (
             <>
               {extraControls}
-              <details
-                open={!compact}
-                className="rounded-xl border border-[#2c3547] bg-[#1f2633] p-3"
-              >
-                <summary className="min-h-11 cursor-pointer py-2 font-medium">
-                  {translate('cardEditor.more')}
-                </summary>
-                <div className="space-y-3 pt-2">
+              {renderMorePanel(
+                <>
                   <label className="flex min-h-11 items-center gap-3 text-sm">
                     <input
                       className="checkbox checkbox-sm"
@@ -763,8 +879,8 @@ export function SideCrop({
                     />
                   </label>
                   {advancedControls}
-                </div>
-              </details>
+                </>,
+              )}
             </>
           )}
         </div>
