@@ -25,6 +25,7 @@ import {
   type ExportKind,
   type PrinterProfile,
 } from '../lib/printerProfiles.ts'
+import { recordPrintedSheet } from '../lib/calibrationWizard.ts'
 import { getImageType } from '../lib/imageType.ts'
 import { loadImageSize, renderCrop } from '../lib/renderCrop.ts'
 import { parseProject, serializeProject } from '../lib/project.ts'
@@ -719,6 +720,7 @@ export function useProjectIo(options: UseProjectIoOptions) {
         pdfBlob,
         `printboard-calibration-${paperName.toLowerCase()}.pdf`,
       )
+      recordPrintedSheet({ profile: paperProfile, paper, card: cardSize })
     } catch (error) {
       setExportError(
         error instanceof Error

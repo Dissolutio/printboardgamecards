@@ -9,7 +9,7 @@ import {
 } from 'react'
 import type { PaperName, PresetName } from '../hooks/useSettings.ts'
 import type { usePrinterProfiles } from '../hooks/usePrinterProfiles.ts'
-import type { PieceOrientation, Size } from '../lib/geometry.ts'
+import { CARD_PRESETS, type PieceOrientation, type Size } from '../lib/geometry.ts'
 import type { PrinterProfile, PrinterProfiles, ExportKind } from '../lib/printerProfiles.ts'
 import {
   previewPages,
@@ -30,6 +30,7 @@ import {
 } from '../hooks/printDialogUtils.ts'
 import { Dialog } from './Dialog.tsx'
 import CalibrationPanel from './CalibrationPanel.tsx'
+import CalibrationWizard from './CalibrationWizard.tsx'
 import ExportPanel from './ExportPanel.tsx'
 import PageDrawing from './PageDrawing.tsx'
 import PageGallery from './PageGallery.tsx'
@@ -728,19 +729,25 @@ export default function PrintDialog({
         title={translate('calibration.dialog.title')}
         closeButtonLabel={translate('calibration.dialog.close')}
         fullScreenOnPhone
-        footer={
-          <div className="flex justify-end">
-            <button
-              className="btn btn-outline min-h-11"
-              type="button"
-              onClick={closeCalibration}
-            >
-              {translate('calibration.dialog.close')}
-            </button>
-          </div>
-        }
+        panelClassName="min-[700px]:!max-w-xl min-[700px]:h-[min(90vh,46rem)]"
+        bodyClassName="flex flex-col !p-0"
       >
-        {calibrationPanel && <CalibrationPanel {...calibrationPanel} />}
+        {calibrationPanel && printerState && (
+          <CalibrationWizard
+            paper={flowProps.paper}
+            cardSize={CARD_PRESETS[flowProps.presetName]}
+            printerProfiles={printerState.printerProfiles}
+            activeProfile={printerState.activeProfile}
+            disabled={disabled}
+            isExporting={isExporting}
+            exportError={flowProps.exportError}
+            storageWarning={printerState.calibrationStorageWarning}
+            onDownloadSheet={onDownloadCalibrationSheet}
+            onSave={printerState.saveCalibratedPrinter}
+            onClose={closeCalibration}
+            moreOptions={<CalibrationPanel {...calibrationPanel} />}
+          />
+        )}
       </Dialog>
     </>
   )
