@@ -4,15 +4,16 @@ import {
   PAPER,
   type PieceOrientation,
 } from '../lib/geometry.ts'
+import { exportModeFor, type SavedPrintMode } from '../lib/printMode.ts'
 
 export type PaperName = keyof typeof PAPER
 export type PresetName = keyof typeof CARD_PRESETS
-export type ExportMode = 'PRINT_GLUE' | 'DUPLEX'
+export type { ExportMode } from '../lib/printMode.ts'
 
 export function useSettings() {
   const [presetName, setPresetName] = useState<PresetName>('POKER')
   const [paperName, setPaperName] = useState<PaperName>('LETTER')
-  const [exportMode, setExportMode] = useState<ExportMode>('DUPLEX')
+  const [printMode, setPrintMode] = useState<SavedPrintMode>('TWO_SIDES_HAND')
   const [pieceOrientation, setPieceOrientation] = useState<PieceOrientation>('AUTO')
 
   return {
@@ -20,8 +21,9 @@ export function useSettings() {
     setPresetName,
     paperName,
     setPaperName,
-    exportMode,
-    setExportMode,
+    printMode,
+    setPrintMode,
+    exportMode: exportModeFor(printMode),
     pieceOrientation,
     setPieceOrientation,
   }

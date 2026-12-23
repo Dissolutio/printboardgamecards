@@ -1,4 +1,5 @@
 import type { Card, CardBackground, PixelCropRect } from '../types.ts'
+import { printModeFor, type SavedPrintMode } from './printMode.ts'
 
 export const PROJECT_VERSION = 1
 
@@ -7,6 +8,8 @@ export type ProjectSettings = {
   paperName: 'LETTER' | 'A4'
   exportMode: 'PRINT_GLUE' | 'DUPLEX'
   pieceOrientation: 'AUTO' | 'UPRIGHT' | 'ROTATED'
+  /** Added later. Older versions of the app ignore it and use exportMode. */
+  printMode?: SavedPrintMode
 }
 
 export type SavedCard = Omit<Card, 'frontProcessedSrc' | 'backProcessedSrc'>
@@ -14,6 +17,8 @@ export type SavedCard = Omit<Card, 'frontProcessedSrc' | 'backProcessedSrc'>
 export type ProjectFile = {
   version: 1
   settings: ProjectSettings
+  /** Added later. Older versions of the app ignore it. */
+  deckName?: string
   cards: SavedCard[]
 }
 
@@ -144,7 +149,7 @@ function cardError(value: unknown, index: number): string | undefined {
   return undefined
 }
 
-function saveCard(card: Card): SavedCard {
+export function toSavedCard(card: Card): SavedCard {
   return {
     id: card.id,
     bleedMode: card.bleedMode,
@@ -161,7 +166,11 @@ function saveCard(card: Card): SavedCard {
   }
 }
 
-export function serializeProject(settings: ProjectSettings, cards: Card[]): string {
+export function serializeProject(
+  settings: ProjectSettings,
+  cards: Card[],
+  deckName?: string,
+): string {
   const project: ProjectFile = {
     version: PROJECT_VERSION,
     settings: {
@@ -169,8 +178,10 @@ export function serializeProject(settings: ProjectSettings, cards: Card[]): stri
       paperName: settings.paperName,
       exportMode: settings.exportMode,
       pieceOrientation: settings.pieceOrientation,
+      ...(settings.printMode !== undefined && { printMode: settings.printMode }),
     },
-    cards: cards.map(saveCard),
+    ...(deckName !== undefined && { deckName }),
+    cards: cards.map(toSavedCard),
   }
   return JSON.stringify(project, null, 2)
 }
@@ -236,8 +247,12 @@ export function parseProject(text: string): ParseProjectResult {
       paperName: value.settings.paperName,
       exportMode: value.settings.exportMode,
       pieceOrientation: value.settings.pieceOrientation,
+      ...(value.settings.printMode !== undefined && {
+        printMode: printModeFor(value.settings.exportMode, value.settings.printMode),
+      }),
     },
-    cards: cards.map(saveCard),
+    ...(typeof value.deckName === 'string' && { deckName: value.deckName }),
+    cards: cards.map(toSavedCard),
   }
   return { ok: true, project, cards }
 }

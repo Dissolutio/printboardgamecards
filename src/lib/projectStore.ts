@@ -23,6 +23,9 @@ export interface ProjectStoreStorage {
   clear(): Promise<void>
 }
 
+/** A picture that was saved before is gone from storage. */
+export class MissingImageError extends Error {}
+
 export type ProjectStoreOptions = {
   createObjectURL?: (blob: Blob) => string
   revokeObjectURL?: (url: string) => void
@@ -99,16 +102,31 @@ const indexedDbStorage: ProjectStoreStorage = {
     const database = await openDatabase()
     const transaction = database.transaction(['projects', 'images'], 'readwrite')
     const done = transactionDone(transaction)
-    const projectStore = transaction.objectStore('projects')
-    const imageStore = transaction.objectStore('images')
-    projectStore.put(project, PROJECT_KEY)
-    for (const [hash, image] of images) imageStore.put(image, hash)
-
-    const imageKeys = await requestResult(imageStore.getAllKeys())
-    for (const key of imageKeys) {
-      if (typeof key === 'string' && !referencedHashes.has(key)) imageStore.delete(key)
+    try {
+      const imageStore = transaction.objectStore('images')
+      for (const [hash, image] of images) imageStore.put(image, hash)
+      transaction.objectStore('projects').put(project, PROJECT_KEY)
+      // Commit now. A page that is closing cannot wait for a later step.
+      transaction.commit?.()
+    } catch (error) {
+      // Do not keep half of a save.
+      transaction.abort()
+      void done.catch(() => {})
+      throw error
     }
     await done
+
+    const cleanup = database.transaction('images', 'readwrite')
+    const cleaned = transactionDone(cleanup)
+    const imageStore = cleanup.objectStore('images')
+    const keys = new Set(await requestResult(imageStore.getAllKeys()))
+    for (const key of keys) {
+      if (typeof key === 'string' && !referencedHashes.has(key)) imageStore.delete(key)
+    }
+    await cleaned
+    if ([...referencedHashes].some((hash) => !keys.has(hash))) {
+      throw new MissingImageError('A saved image is missing.')
+    }
   },
 
   async clear() {
@@ -186,45 +204,94 @@ export function createProjectStore(
   const revokeObjectURL = options.revokeObjectURL ?? ((url: string) => URL.revokeObjectURL(url))
   const digest = options.digest ?? hashBlob
 
+  // The hash of each picture URL that storage already holds, so that an
+  // unchanged picture is not read, hashed, or written again.
+  const savedHashes = new Map<string, string>()
+
+  async function write(
+    project: ProjectFile,
+    resolveImage: (src: string) => Promise<Blob>,
+  ): Promise<{ savedAt: number }> {
+    const images = new Map<string, Blob>()
+    const referencedHashes = new Set<string>()
+    const hashes = new Map<string, string>()
+    const pending = new Map<string, Promise<void>>()
+
+    async function hashSource(source: string) {
+      let hash = savedHashes.get(source)
+      if (hash === undefined) {
+        const blob = await resolveImage(source)
+        if (!(blob instanceof Blob)) throw new Error('Image source did not resolve to a Blob.')
+        hash = await digest(blob)
+        if (!IMAGE_HASH_PATTERN.test(hash)) throw new Error('Image digest was invalid.')
+        images.set(hash, blob)
+      }
+      referencedHashes.add(hash)
+      hashes.set(source, hash)
+    }
+
+    const isStored = (source: string | undefined): source is string =>
+      source !== undefined && (source.startsWith('blob:') || source.startsWith('data:'))
+    for (const card of project.cards) {
+      for (const source of [card.frontSrc, card.backSrc]) {
+        if (isStored(source) && !pending.has(source) && !savedHashes.has(source)) {
+          pending.set(source, hashSource(source))
+        } else if (isStored(source) && savedHashes.has(source)) {
+          const hash = savedHashes.get(source)!
+          referencedHashes.add(hash)
+          hashes.set(source, hash)
+        }
+      }
+    }
+    // With nothing new, do not wait: the write must start at once on page close.
+    if (pending.size > 0) await Promise.all(pending.values())
+
+    const storedCards = project.cards.map((card) => {
+      const nextCard = { ...card }
+      for (const sourceKey of ['frontSrc', 'backSrc'] as const) {
+        const source = nextCard[sourceKey]
+        if (!isStored(source)) continue
+        nextCard[sourceKey] = { hash: hashes.get(source)! } as unknown as string
+      }
+      return nextCard
+    })
+    const savedAt = Date.now()
+    await storage.writeProject(
+      { project: { ...project, cards: storedCards }, savedAt },
+      images,
+      referencedHashes,
+    )
+    savedHashes.clear()
+    for (const [source, hash] of hashes) savedHashes.set(source, hash)
+    return { savedAt }
+  }
+
   return {
     async saveProject(
       project: ProjectFile,
       resolveImage: (src: string) => Promise<Blob>,
     ): Promise<{ savedAt: number }> {
-      const images = new Map<string, Blob>()
-      const referencedHashes = new Set<string>()
-      const resolvedSources = new Map<string, Promise<string>>()
-      const storedCards = await Promise.all(project.cards.map(async (card) => {
-        const nextCard = { ...card }
-        for (const side of ['front', 'back'] as const) {
-          const sourceKey = side === 'front' ? 'frontSrc' : 'backSrc'
-          const source = nextCard[sourceKey]
-          if (!source?.startsWith('blob:') && !source?.startsWith('data:')) continue
+      try {
+        return await write(project, resolveImage)
+      } catch (error) {
+        if (!(error instanceof MissingImageError)) throw error
+        savedHashes.clear()
+        return write(project, resolveImage)
+      }
+    },
 
-          let storedSource = resolvedSources.get(source)
-          if (!storedSource) {
-            storedSource = (async () => {
-              const blob = await resolveImage(source)
-              if (!(blob instanceof Blob)) throw new Error('Image source did not resolve to a Blob.')
-              const hash = await digest(blob)
-              if (!IMAGE_HASH_PATTERN.test(hash)) throw new Error('Image digest was invalid.')
-              images.set(hash, blob)
-              referencedHashes.add(hash)
-              return hash
-            })()
-            resolvedSources.set(source, storedSource)
-          }
-          nextCard[sourceKey] = { hash: await storedSource } as unknown as string
-        }
-        return nextCard
-      }))
-      const savedAt = Date.now()
-      await storage.writeProject(
-        { project: { ...project, cards: storedCards }, savedAt },
-        images,
-        referencedHashes,
-      )
-      return { savedAt }
+    /** Forget what storage holds, for example after another tab wrote to it. */
+    forgetSavedImages(): void {
+      savedHashes.clear()
+    },
+
+    /** The time of the last save, or null when nothing is saved. */
+    async readSavedAt(): Promise<number | null> {
+      try {
+        return getStoredRecord(await storage.readProject())?.savedAt ?? null
+      } catch {
+        return null
+      }
     },
 
     async loadProject(): Promise<{ project: ProjectFile; savedAt: number } | null> {
@@ -243,6 +310,8 @@ export function createProjectStore(
           createdUrls.push(url)
           urls.set(hash, url)
         }
+        savedHashes.clear()
+        for (const [hash, url] of urls) savedHashes.set(url, hash)
         const cards = parsed.project.cards.map((card) => {
           const nextCard = { ...card }
           for (const side of ['front', 'back'] as const) {
@@ -283,6 +352,7 @@ export function createProjectStore(
     },
 
     async clearProject(): Promise<void> {
+      savedHashes.clear()
       await storage.clear()
     },
   }
@@ -294,6 +364,8 @@ export const saveProject = browserProjectStore.saveProject
 export const loadProject = browserProjectStore.loadProject
 export const describeSavedProject = browserProjectStore.describeSavedProject
 export const clearProject = browserProjectStore.clearProject
+export const readSavedAt = browserProjectStore.readSavedAt
+export const forgetSavedImages = browserProjectStore.forgetSavedImages
 
 export async function requestPersistence(): Promise<boolean> {
   try {

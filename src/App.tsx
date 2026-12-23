@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import AdjustPdfDialog from './components/AdjustPdfDialog.tsx'
 import CardEditorDialog from './components/CardEditorDialog.tsx'
 import DeckScreen from './components/DeckScreen.tsx'
+import DeckPlaceholder from './components/DeckPlaceholder.tsx'
+import { useAutosave } from './hooks/useAutosave.ts'
+import { DEFAULT_DECK_NAME, emptyDeck, fromProjectFile } from './lib/savedDeck.ts'
+import { printModeFor } from './lib/printMode.ts'
 import DeckSettingsDialog from './components/DeckSettingsDialog.tsx'
 import { Dialog } from './components/Dialog.tsx'
 import PrintDialog from './components/PrintDialog.tsx'
@@ -73,7 +77,8 @@ function App() {
     paperName,
     setPaperName,
     exportMode,
-    setExportMode,
+    printMode: savedPrintMode,
+    setPrintMode,
     pieceOrientation,
     setPieceOrientation,
   } = useSettings()
@@ -81,7 +86,7 @@ function App() {
   const [isExporting, setIsExporting] = useState(false)
   // Changes when the whole deck is replaced, so that card selection ends.
   const [deckVersion, setDeckVersion] = useState(0)
-  const [projectName, setProjectName] = useState('Untitled deck')
+  const [projectName, setProjectName] = useState(DEFAULT_DECK_NAME)
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false)
   const [printDialogOpen, setPrintDialogOpen] = useState(false)
   const [starterDeckDialogOpen, setStarterDeckDialogOpen] = useState(false)
@@ -134,8 +139,11 @@ function App() {
     presetName,
     paperName,
     exportMode,
+    printMode: savedPrintMode,
     pieceOrientation,
   }
+  // True while restored pictures are made again. Size changes wait for that.
+  const restoringRef = useRef(false)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const isAnyDialogOpen =
     settingsDialogOpen ||
@@ -157,14 +165,14 @@ function App() {
     restoreSettings: (settings) => {
       setPresetName(settings.presetName)
       setPaperName(settings.paperName)
-      setExportMode(settings.exportMode)
+      setPrintMode(printModeFor(settings.exportMode, settings.printMode))
       setPieceOrientation(settings.pieceOrientation)
       appliedPreset.current = settings.presetName
     },
     isHistoryBusy: () =>
       starterDeckOperationInProgress.current ||
       projectOperationInProgress.current ||
-      presetInProgress.current ||
+      (presetInProgress.current && !restoringRef.current) ||
       isExporting,
     onHistoryRestore: clearUndoToast,
     showUndoToast,
@@ -184,11 +192,37 @@ function App() {
     const updated = cardState.commitSettings(next)
     if (next.presetName !== undefined) setPresetName(updated.presetName)
     if (next.paperName !== undefined) setPaperName(updated.paperName)
-    if (next.exportMode !== undefined) setExportMode(updated.exportMode)
+    if (next.printMode !== undefined) setPrintMode(next.printMode)
     if (next.pieceOrientation !== undefined) {
       setPieceOrientation(updated.pieceOrientation)
     }
   }
+
+  const autosave = useAutosave({
+    snapshot: { cards, settings: initialHistorySettings, deckName: projectName },
+    isBusy: () =>
+      starterDeckOperationInProgress.current ||
+      projectOperationInProgress.current ||
+      (presetInProgress.current && !restoringRef.current),
+    onRestore: (project) => {
+      const deck = project ? fromProjectFile(project) : emptyDeck()
+      setPresetName(deck.settings.presetName)
+      setPaperName(deck.settings.paperName)
+      setPrintMode(printModeFor(deck.settings.exportMode, deck.settings.printMode))
+      setPieceOrientation(deck.settings.pieceOrientation)
+      appliedPreset.current = deck.settings.presetName
+      setProjectName(deck.deckName)
+      cardState.resetDeck(deck.cards, deck.settings)
+      setCardEditorOpen(false)
+      setDeckVersion((version) => version + 1)
+      return deck
+    },
+    onPicture: cardState.fillRestoredPicture,
+    onRestoringChange: (restoring) => {
+      restoringRef.current = restoring
+      presetInProgress.current = restoring
+    },
+  })
 
   function undoFromToast() {
     clearUndoToast()
@@ -291,7 +325,9 @@ function App() {
     paperName,
     setPaperName,
     exportMode,
-    setExportMode,
+    printMode: savedPrintMode,
+    setPrintMode,
+    deckName: projectName,
     pieceOrientation,
     setPieceOrientation,
     appliedPreset,
@@ -303,7 +339,8 @@ function App() {
     setIsExporting,
     setIsChangingPreset,
     confirm,
-    onProjectOpened: () => {
+    onProjectOpened: (deckName) => {
+      if (deckName !== undefined) setProjectName(deckName)
       setDeckVersion((version) => version + 1)
       showUndoToast('undo.toast.projectOpened')
     },
@@ -342,8 +379,7 @@ function App() {
     isCreatingStarterDeck ||
     isExporting
   const { printMode, handlePrintModeChange } = usePrintMode({
-    exportMode,
-    isLoadingProject,
+    printMode: savedPrintMode,
     updateSettings,
     denseOffered: offersDense(paper, cardSize),
   })
@@ -429,6 +465,7 @@ function App() {
           presetName: nextPreset,
           paperName,
           exportMode,
+          printMode: savedPrintMode,
           pieceOrientation,
         },
         label: 'presetChanged',
@@ -566,7 +603,12 @@ function App() {
     const nextCard = createCard(crypto.randomUUID())
     replaceCards([nextCard], { label: 'starterDeckCreated' })
     setSelectedId(nextCard.id)
-    setProjectName('Untitled deck')
+    setProjectName(DEFAULT_DECK_NAME)
+    autosave.markNewEmptyDeck({
+      cards: [nextCard],
+      settings: initialHistorySettings,
+      deckName: DEFAULT_DECK_NAME,
+    })
     setErrors({ front: undefined, back: undefined })
     setInitialEditorSide('front')
     setDeckVersion((version) => version + 1)
@@ -651,7 +693,14 @@ function App() {
 
   return (
     <>
+      {autosave.loading ? (
+        <DeckPlaceholder show={autosave.showPlaceholder} />
+      ) : (
       <DeckScreen
+        saved={autosave.saved}
+        saveFailed={autosave.saveFailed}
+        otherTab={autosave.otherTab}
+        restoring={autosave.restoring}
         cards={cards}
         cardSize={cardSize}
         deckVersion={deckVersion}
@@ -688,6 +737,7 @@ function App() {
           setCardEditorOpen(true)
         }}
       />
+      )}
 
       <CardEditorDialog
         open={cardEditorOpen}
@@ -714,7 +764,7 @@ function App() {
         onClose={() => setSettingsDialogOpen(false)}
         presetName={presetName}
         paperName={paperName}
-        disabled={isProjectControlsDisabled}
+        disabled={isProjectControlsDisabled || autosave.restoring}
         onPresetChange={(value) => void handlePresetChange(value)}
         onPaperChange={(value) => updateSettings({ paperName: value })}
       />
@@ -763,7 +813,7 @@ function App() {
         onClose={() => setStarterDeckDialogOpen(false)}
         cardSize={cardSize}
         paperName={paperName}
-        disabled={isProjectControlsDisabled}
+        disabled={isProjectControlsDisabled || autosave.restoring}
         isLoadingManifest={isLoadingStarterManifest}
         isProcessing={isCreatingStarterDeck}
         progress={starterDeckProgress}
