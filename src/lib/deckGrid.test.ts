@@ -30,6 +30,19 @@ describe('calculateDeckGrid', () => {
     expect(calculateDeckGrid({ ...desktop, tileCount: 53 }).columns).toBe(13)
   })
 
+  it('limits large desktop tiles to 260 pixels', () => {
+    const grid = calculateDeckGrid({
+      tileCount: 2,
+      width: 1400,
+      height: 700,
+      aspectRatio: 0.714,
+      gap: 4,
+      maxTileWidth: 260,
+    })
+
+    expect(grid.tileWidth).toBe(260)
+  })
+
   it('reports scrolling only when the minimum-width layout exceeds the height', () => {
     expect(calculateDeckGrid({ ...phone, tileCount: 200 }).scrolls).toBe(true)
     expect(calculateDeckGrid({ ...phone, tileCount: 9 }).scrolls).toBe(false)

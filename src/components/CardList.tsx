@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createTranslator } from '../i18n/messages.ts'
 import { en } from '../i18n/en.ts'
 import { formatNumber } from '../i18n/numbers.ts'
-import { calculateDeckGrid } from '../lib/deckGrid.ts'
+import { calculateDeckGrid, showAddCardLabel } from '../lib/deckGrid.ts'
 import { hasBackground } from '../lib/piece.ts'
 import type { Size } from '../lib/geometry.ts'
 import type { Card, CardSide } from '../types.ts'
@@ -51,6 +51,7 @@ export default function CardList({
     height: blankDeck ? Math.max(0, area.height - 116) : area.height,
     aspectRatio: cardSize.width / cardSize.height,
     gap,
+    maxTileWidth: 260,
   })
   const locale = new Intl.NumberFormat().resolvedOptions().locale
   const tileWidth = `${grid.tileWidth}px`
@@ -154,7 +155,9 @@ export default function CardList({
             onClick={onAdd}
           >
             <span aria-hidden="true" className="text-2xl leading-none">+</span>
-            <span>{translate('deck.addCard')}</span>
+            {showAddCardLabel(grid.tileWidth) && (
+              <span>{translate('deck.addCard')}</span>
+            )}
           </button>
         </div>
         {blankDeck && (

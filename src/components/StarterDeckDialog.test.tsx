@@ -42,6 +42,6 @@ describe('summarizeStarterDeck', () => {
       />,
     )
 
-    expect(markup).toContain('52 cards. 26 pages on Letter. 4 cards per page.')
+    expect(markup).toContain('52 cards. 13 sheets on Letter. 4 cards per page.')
   })
 })

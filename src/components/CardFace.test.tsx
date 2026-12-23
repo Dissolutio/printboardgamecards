@@ -59,7 +59,7 @@ describe('CardFace', () => {
     expect(markup).not.toContain('relative overflow-hidden w-full w-[34px]')
   })
 
-  it('draws an empty card instead of showing unreadable placeholder text', () => {
+  it('draws the empty front marks without unreadable placeholder text', () => {
     const cardWithoutBack: Card = {
       id: 'empty-back',
       bleedMode: 'COLOR',
@@ -71,17 +71,43 @@ describe('CardFace', () => {
     const markup = renderToStaticMarkup(
       <CardFace
         card={cardWithoutBack}
-        side="back"
+        side="front"
         cardSize={{ width: 180, height: 252 }}
         showBleedRing
       />,
     )
 
-    expect(markup).toContain('No back image')
+    expect(markup).toContain('No front image')
     expect(markup).toContain('background-color:#1b2130')
-    expect(markup).toContain('rgba(185,172,255,.35)')
+    expect(markup).toContain('rgba(185,172,255,.55)')
     expect(markup).not.toContain('#00ff00')
     expect(markup).not.toContain('background-color:#ffffff')
+    expect(markup).toContain('rotate(180 50 70)')
+    expect((markup.match(/>\?/g) ?? []).length).toBe(3)
+  })
+
+  it('draws a large question mark inside the empty back frame', () => {
+    const cardWithoutBack: Card = {
+      id: 'empty-back',
+      bleedMode: 'IMAGE',
+      frontBackground: { enabled: false, color: '#ffffff' },
+      backBackground: { enabled: false, color: '#ffffff' },
+      bleedColor: '#ffffff',
+      quantity: 1,
+    }
+    const markup = renderToStaticMarkup(
+      <CardFace
+        card={cardWithoutBack}
+        side="back"
+        cardSize={{ width: 180, height: 252 }}
+        showBleedRing={false}
+      />,
+    )
+
+    expect(markup).toContain('stroke="rgba(185,172,255,.35)"')
+    expect(markup).toContain('font-size="60"')
+    expect(markup).toContain('text-anchor="middle"')
+    expect((markup.match(/>\?/g) ?? []).length).toBe(1)
   })
 
   it('shows a background without visible text and gives it an accessible name', () => {

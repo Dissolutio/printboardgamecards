@@ -18,6 +18,28 @@ const cards: Card[] = [
 ]
 
 describe('PrintSettingsPanel', () => {
+  function renderPanel(printMode: 'ONE_SIDE_GLUE' | 'TWO_SIDES_HAND') {
+    const summaries = summarizeAllModes({
+      cards,
+      presetName: 'POKER',
+      paperName: 'LETTER',
+      pieceOrientation: 'AUTO',
+    })
+    return renderToStaticMarkup(
+      <PrintSettingsPanel
+        printMode={printMode}
+        pieceOrientation="AUTO"
+        summaries={summaries}
+        autoSummary={summaries.ONE_SIDE_GLUE}
+        cardCount={1}
+        disabled={false}
+        loadingProject={false}
+        onPrintModeChange={() => {}}
+        onPieceOrientationChange={() => {}}
+      />,
+    )
+  }
+
   it('disables machine cutting and identifies it as unavailable', () => {
     const summaries = summarizeAllModes({
       cards,
@@ -46,5 +68,10 @@ describe('PrintSettingsPanel', () => {
     expect(machineOption).toContain('disabled=""')
     expect(markup).toContain('Coming later')
     expect(markup).not.toContain('cut file')
+  })
+
+  it('shows card orientation only for print and glue', () => {
+    expect(renderPanel('ONE_SIDE_GLUE')).toContain('Card orientation on the page')
+    expect(renderPanel('TWO_SIDES_HAND')).not.toContain('Card orientation on the page')
   })
 })

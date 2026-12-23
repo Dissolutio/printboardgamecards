@@ -5,6 +5,10 @@ export type DeckGrid = {
   scrolls: boolean
 }
 
+export function showAddCardLabel(tileWidth: number) {
+  return tileWidth >= 72
+}
+
 export function calculateDeckGrid({
   tileCount,
   width,
@@ -12,6 +16,7 @@ export function calculateDeckGrid({
   aspectRatio,
   gap,
   minTileWidth = 44,
+  maxTileWidth = Infinity,
 }: {
   tileCount: number
   width: number
@@ -19,6 +24,7 @@ export function calculateDeckGrid({
   aspectRatio: number
   gap: number
   minTileWidth?: number
+  maxTileWidth?: number
 }): DeckGrid {
   if (
     !Number.isInteger(tileCount) ||
@@ -32,7 +38,9 @@ export function calculateDeckGrid({
     !Number.isFinite(gap) ||
     gap < 0 ||
     !Number.isFinite(minTileWidth) ||
-    minTileWidth <= 0
+    minTileWidth <= 0 ||
+    (maxTileWidth !== Infinity &&
+      (!Number.isFinite(maxTileWidth) || maxTileWidth < minTileWidth))
   ) {
     throw new RangeError('Deck grid dimensions must be valid positive values.')
   }
@@ -50,6 +58,7 @@ export function calculateDeckGrid({
       (width - gap * (columns - 1)) / columns,
       ((height - gap * (rows - 1)) / rows) * aspectRatio,
       phoneWidthLimit,
+      maxTileWidth,
     )
     if (tileWidth < minTileWidth) continue
 
@@ -75,6 +84,7 @@ export function calculateDeckGrid({
     Math.min(
       (width - gap * (columns - 1)) / columns,
       phoneWidthLimit,
+      maxTileWidth,
     ),
   )
 

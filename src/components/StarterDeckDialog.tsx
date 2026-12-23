@@ -55,6 +55,7 @@ function summarizeStarterDeck({
       cards: formatNumber(cardCount, locale),
       pieces: formatNumber(cardCount * 2, locale),
       pages: formatNumber(summary.pages, locale),
+      sheets: formatNumber(summary.sheets, locale),
       paper: translate(`printSummary.paper.${paperName}`),
       perPage: formatNumber(summary.cardsPerPage, locale),
     },

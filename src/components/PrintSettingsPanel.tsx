@@ -91,22 +91,26 @@ export default function PrintSettingsPanel({
         })}
       </fieldset>
 
-      <label className="form-control">
-        <span className="label-text mb-1">{translate('deck.print.orientation')}</span>
-        <select
-          className="select select-bordered min-h-11 w-full"
-          value={pieceOrientation}
-          disabled={disabled || loadingProject}
-          onChange={(event) => onPieceOrientationChange(event.currentTarget.value)}
-        >
-          <option value="AUTO">{autoLabel}</option>
-          <option value="UPRIGHT">Portrait</option>
-          <option value="ROTATED">Landscape</option>
-        </select>
-      </label>
-      <p className="m-0 text-sm text-base-content/70">
-        {translate('deck.print.orientationHint')}
-      </p>
+      {printMode === 'ONE_SIDE_GLUE' && (
+        <>
+          <label className="form-control">
+            <span className="label-text mb-1">{translate('deck.print.orientation')}</span>
+            <select
+              className="select select-bordered min-h-11 w-full"
+              value={pieceOrientation}
+              disabled={disabled || loadingProject}
+              onChange={(event) => onPieceOrientationChange(event.currentTarget.value)}
+            >
+              <option value="AUTO">{autoLabel}</option>
+              <option value="UPRIGHT">Portrait</option>
+              <option value="ROTATED">Landscape</option>
+            </select>
+          </label>
+          <p className="m-0 text-sm text-base-content/70">
+            {translate('deck.print.orientationHint')}
+          </p>
+        </>
+      )}
     </section>
   )
 }

@@ -218,7 +218,7 @@ export const en: Catalog = {
   'starterDeck.summary.glue':
     '{cards} cards. {pieces} card sides. {pages} pages on {paper}. {perPage} card sides per page.',
   'starterDeck.summary.duplex':
-    '{cards} cards. {pages} pages on {paper}. {perPage} cards per page.',
+    '{cards} cards. {sheets} sheets on {paper}. {perPage} cards per page.',
   'undo.toast.cardDeleted': 'Card deleted.',
   'undo.toast.imageRemoved': 'Image removed.',
   'undo.toast.backsReplaced': {

@@ -20,7 +20,7 @@ export default function Toast({
       if (!toast) return
       const height = toast.getBoundingClientRect().height
       const viewportHeight = window.innerHeight
-      let nextBottom = 16
+      let nextBottom = window.innerWidth < 700 ? 96 : 16
       const downloadButtons = document.querySelectorAll<HTMLButtonElement>(
         '[data-download-button]',
       )

@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import CardList from './CardList.tsx'
 import type { Card } from '../types.ts'
+import { showAddCardLabel } from '../lib/deckGrid.ts'
 
 const card: Card = {
   id: 'card-1',
@@ -13,6 +14,11 @@ const card: Card = {
 }
 
 describe('CardList deck grid', () => {
+  it('shows the add label only when the tile can fit it', () => {
+    expect(showAddCardLabel(46)).toBe(false)
+    expect(showAddCardLabel(72)).toBe(true)
+  })
+
   it('renders fixed-width side tiles and a separate add tile', () => {
     const markup = renderToStaticMarkup(
       <CardList

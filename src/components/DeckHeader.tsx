@@ -162,7 +162,9 @@ export default function DeckHeader({
         <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
           <path d="M5 7V2h10v5M5 14H2.5V7h15v7H15M5 11.5h10V18H5z" />
         </svg>
-        {translate('deck.print.button', { count: sheets })}
+        {sheets === 0
+          ? translate('deck.print.open')
+          : translate('deck.print.button', { count: sheets })}
       </button>
     </header>
   )

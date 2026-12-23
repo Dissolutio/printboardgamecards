@@ -1,4 +1,15 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
+import {
+  handleTopmostDialogEscape,
+  keepDialogFocusInside,
+} from './dialogFocus.ts'
 
 type DialogProps = {
   open: boolean
@@ -43,26 +54,55 @@ export function Dialog({
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
+    const handleDocumentKeyDown = (event: globalThis.KeyboardEvent) => {
+      handleTopmostDialogEscape(
+        event,
+        dialog,
+        document.querySelectorAll<HTMLElement>('[data-shared-dialog-panel]'),
+        onCloseRef.current,
+      )
+    }
+    const handleFocusIn = (event: FocusEvent) => {
+      const topmostDialog = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-shared-dialog-panel]'),
+      ).at(-1)
+      if (topmostDialog === dialog) {
+        keepDialogFocusInside(
+          dialog,
+          event.target instanceof Element ? event.target : null,
+        )
+      }
+    }
+    document.addEventListener('keydown', handleDocumentKeyDown)
+    document.addEventListener('focusin', handleFocusIn)
+
     const firstFocusable = dialog.querySelector<HTMLElement>(
       '[autofocus], button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     )
     ;(firstFocusable ?? dialog).focus()
 
     return () => {
+      document.removeEventListener('keydown', handleDocumentKeyDown)
+      document.removeEventListener('focusin', handleFocusIn)
       document.body.style.overflow = previousOverflow
       previousFocus?.focus()
     }
   }, [open])
 
+  useLayoutEffect(() => {
+    if (!open || !dialogRef.current) return
+    const dialog = dialogRef.current
+    const topmostDialog = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-shared-dialog-panel]'),
+    ).at(-1)
+    if (topmostDialog === dialog) {
+      keepDialogFocusInside(dialog, document.activeElement)
+    }
+  })
+
   if (!open) return null
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      onCloseRef.current()
-      return
-    }
-
     if (event.key !== 'Tab') return
 
     const dialog = dialogRef.current
@@ -111,6 +151,7 @@ export function Dialog({
     >
       <div
         ref={dialogRef}
+        data-shared-dialog-panel
         aria-labelledby={titleId}
         aria-modal="true"
         className={`flex max-h-[90vh] w-full ${widthClass} flex-col overflow-hidden rounded-2xl border shadow-2xl ${panelPhoneClasses}`}
