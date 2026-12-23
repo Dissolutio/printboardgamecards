@@ -28,6 +28,37 @@ export function createCard(id: string, previous?: Card): Card {
   }
 }
 
+/** Puts a copy of each chosen card directly after its original. */
+export function duplicateCards(
+  cards: Card[],
+  cardIds: ReadonlySet<string>,
+  makeId: () => string,
+): { cards: Card[]; newIds: string[] } {
+  const newIds: string[] = []
+  const nextCards = cards.flatMap((card) => {
+    if (!cardIds.has(card.id)) return [card]
+    const id = makeId()
+    newIds.push(id)
+    return [card, { ...card, id }]
+  })
+  return { cards: nextCards, newIds }
+}
+
+/** Removes the chosen cards. A deck always keeps at least one card. */
+export function deleteCards(
+  cards: Card[],
+  cardIds: ReadonlySet<string>,
+  makeId: () => string,
+): { cards: Card[]; removed: Card[] } {
+  const removed = cards.filter((card) => cardIds.has(card.id))
+  if (removed.length === 0) return { cards, removed }
+  const remaining = cards.filter((card) => !cardIds.has(card.id))
+  return {
+    cards: remaining.length > 0 ? remaining : [createCard(makeId())],
+    removed,
+  }
+}
+
 export function objectUrls(card: Card): string[] {
   return [
     card.frontSrc,

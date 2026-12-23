@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   createCard,
+  deleteCards,
+  duplicateCards,
   estimatedScaleMessage,
   expectedScaleTotalMessage,
   objectUrls,
@@ -73,5 +75,37 @@ describe('card operations', () => {
         maximumFractionDigits: 1,
       }).format(1)}.`,
     )
+  })
+})
+
+describe('bulk card operations', () => {
+  const cards = ['a', 'b', 'c'].map((id) => createCard(id))
+  const ids = (list: Card[]) => list.map((card) => card.id)
+  function counter() {
+    let next = 0
+    return () => `new-${(next += 1)}`
+  }
+
+  it('puts each copy directly after its original', () => {
+    const result = duplicateCards(cards, new Set(['c', 'a']), counter())
+    expect(ids(result.cards)).toEqual(['a', 'new-1', 'b', 'c', 'new-2'])
+    expect(result.newIds).toEqual(['new-1', 'new-2'])
+    expect(ids(cards)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('deletes the chosen cards', () => {
+    const result = deleteCards(cards, new Set(['a', 'c']), counter())
+    expect(ids(result.cards)).toEqual(['b'])
+    expect(ids(result.removed)).toEqual(['a', 'c'])
+  })
+
+  it('leaves one blank card after deleting every card', () => {
+    const result = deleteCards(cards, new Set(['a', 'b', 'c']), counter())
+    expect(result.cards).toEqual([createCard('new-1')])
+    expect(result.removed).toHaveLength(3)
+  })
+
+  it('changes nothing when no card matches', () => {
+    expect(deleteCards(cards, new Set(['z']), counter()).cards).toBe(cards)
   })
 })
