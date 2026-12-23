@@ -20,12 +20,12 @@ const cards: Card[] = [
 describe('PrintSettingsPanel', () => {
   function renderPanel(
     printMode: 'ONE_SIDE_GLUE' | 'TWO_SIDES_HAND',
-    conciseModeLine = false,
-    handCutFirst = false,
+    presetName = 'POKER',
+    quantity = 1,
   ) {
     const summaries = summarizeAllModes({
-      cards,
-      presetName: 'POKER',
+      cards: cards.map((card) => ({ ...card, quantity })),
+      presetName,
       paperName: 'LETTER',
       pieceOrientation: 'AUTO',
     })
@@ -35,45 +35,19 @@ describe('PrintSettingsPanel', () => {
         pieceOrientation="AUTO"
         summaries={summaries}
         autoSummary={summaries.ONE_SIDE_GLUE}
-        cardCount={1}
         disabled={false}
         loadingProject={false}
         onPrintModeChange={() => {}}
         onPieceOrientationChange={() => {}}
-        conciseModeLine={conciseModeLine}
-        handCutFirst={handCutFirst}
       />,
     )
   }
 
-  it('disables machine cutting and identifies it as unavailable', () => {
-    const summaries = summarizeAllModes({
-      cards,
-      presetName: 'POKER',
-      paperName: 'LETTER',
-      pieceOrientation: 'AUTO',
-    })
-    const markup = renderToStaticMarkup(
-      <PrintSettingsPanel
-        printMode="TWO_SIDES_HAND"
-        pieceOrientation="AUTO"
-        summaries={summaries}
-        autoSummary={summaries.ONE_SIDE_GLUE}
-        cardCount={1}
-        disabled={false}
-        loadingProject={false}
-        onPrintModeChange={() => {}}
-        onPieceOrientationChange={() => {}}
-      />,
-    )
-    const optionIndex = markup.indexOf('value="TWO_SIDES_MACHINE"')
-    const inputStart = markup.lastIndexOf('<input', optionIndex)
-    const inputEnd = markup.indexOf('>', optionIndex)
-    const machineOption = markup.slice(inputStart, inputEnd)
+  it('does not offer machine cutting', () => {
+    const markup = renderPanel('TWO_SIDES_HAND')
 
-    expect(machineOption).toContain('disabled=""')
-    expect(markup).toContain('Coming later')
-    expect(markup).not.toContain('cut file')
+    expect(markup).not.toContain('value="TWO_SIDES_MACHINE"')
+    expect(markup).not.toContain('Coming later')
   })
 
   it('shows card orientation only for print and glue', () => {
@@ -81,16 +55,25 @@ describe('PrintSettingsPanel', () => {
     expect(renderPanel('TWO_SIDES_HAND')).not.toContain('Card orientation on the page')
   })
 
-  it('shows the sheet count and capacity for each print choice', () => {
-    const markup = renderPanel('ONE_SIDE_GLUE', true)
-    expect(markup).toContain('1 sheet. 4 cards on each, front and back.')
-    expect(markup).toContain('1 sheet. 4 cards on each.')
+  it('shows sheets and whole numbers of cards for each choice', () => {
+    const markup = renderPanel('ONE_SIDE_GLUE', 'POKER', 18)
+
+    expect(markup).toContain('5 sheets, up to 4 cards on each')
+    expect(markup).toContain('2 sheets, up to 9 cards on each')
+    expect(markup).toContain('up to 8 card faces on each')
   })
 
-  it('lists hand cutting before print and glue in the print dialog', () => {
-    const markup = renderPanel('TWO_SIDES_HAND', true, true)
-    expect(markup.indexOf('Print two sides, cut by hand')).toBeLessThan(
-      markup.indexOf('Print one side, cut, and glue'),
+  it('lists accurate, then dense, then glue', () => {
+    const markup = renderPanel('TWO_SIDES_HAND')
+    const order = ['(accurate)', '(dense)', 'glue/cut'].map((text) =>
+      markup.indexOf(text),
     )
+
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(order[0]).toBeGreaterThan(-1)
+  })
+
+  it('hides dense when it does not fit more cards', () => {
+    expect(renderPanel('TWO_SIDES_HAND', 'TAROT')).not.toContain('(dense)')
   })
 })

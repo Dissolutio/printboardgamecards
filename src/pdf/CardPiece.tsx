@@ -83,6 +83,9 @@ export default function CardPiece({
   }
 
   if (clipToPaintedRect) {
+    const insetLeft = placement.edges?.left ?? paintedBleed
+    const insetTop = placement.edges?.top ?? paintedBleed
+
     return (
       <View
         style={{
@@ -95,7 +98,6 @@ export default function CardPiece({
         }}
       >
         {fills.map((fill, index) => {
-          const inset = fill.rect === 'trim' ? paintedBleed : 0
           const width = fill.rect === 'trim' ? cardSize.width : placement.width
           const height = fill.rect === 'trim' ? cardSize.height : placement.height
 
@@ -104,8 +106,8 @@ export default function CardPiece({
               key={`fill-${index}`}
               style={{
                 position: 'absolute',
-                left: inset,
-                top: inset,
+                left: fill.rect === 'trim' ? insetLeft : 0,
+                top: fill.rect === 'trim' ? insetTop : 0,
                 width,
                 height,
                 backgroundColor: fill.color,
@@ -118,8 +120,8 @@ export default function CardPiece({
             src={source}
             style={{
               position: 'absolute',
-              left: paintedBleed - artworkInset,
-              top: paintedBleed - artworkInset,
+              left: insetLeft - artworkInset,
+              top: insetTop - artworkInset,
               width: fullArtworkWidth,
               height: fullArtworkHeight,
             }}

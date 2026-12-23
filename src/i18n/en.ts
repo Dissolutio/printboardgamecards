@@ -236,16 +236,27 @@ export const en: Catalog = {
     one: '{count} card per page',
     other: '{count} cards per page',
   },
-  'print.choice.hand': {
-    one: '{count} {sheetUnit}. {cards} {cardUnit} on each.',
-    other: '{count} {sheetUnit}. {cards} {cardUnit} on each.',
+  'print.choice.cards': {
+    one: '{count} sheet, up to {cards} cards on each',
+    other: '{count} sheets, up to {cards} cards on each',
   },
-  'print.choice.glue': {
-    one: '{count} {sheetUnit}. {cards} {cardUnit} on each, front and back.',
-    other: '{count} {sheetUnit}. {cards} {cardUnit} on each, front and back.',
+  'print.choice.faces': {
+    one: '{count} sheet, up to {cards} card faces on each',
+    other: '{count} sheets, up to {cards} card faces on each',
   },
-  'print.unit.card': 'card',
-  'print.unit.cards': 'cards',
+  'print.tip.button': 'About this choice: {choice}',
+  'print.tip.accurate':
+    'For precision and expensive paper. First calibrate your printer with one test page.',
+  'print.tip.dense':
+    'Prints the most cards on each page. Calibrate your printer for the best results.',
+  'print.tip.glue':
+    'For printing on one side. Cut out the cards and glue each front to its back.',
+  'print.calibrateFirst.title': 'Calibrate your printer first?',
+  'print.calibrateFirst.body':
+    'It takes one test page and lines up the fronts and backs.',
+  'print.calibrateFirst.calibrate': 'Calibrate',
+  'print.calibrateFirst.download': 'Download now',
+  'print.calibrateFirst.close': 'Cancel the download',
   'print.fronts': 'Fronts',
   'print.backs': 'Backs',
   'print.frontSide': 'Front side',
@@ -337,13 +348,14 @@ export const en: Catalog = {
   'wizard.saved.check': 'Print the test page again to check',
   'wizard.saved.done': 'Done',
   'deck.print.cutChoice': 'How will you cut?',
-  'deck.print.oneSide': 'Print one side, cut, and glue',
-  'deck.print.twoSidesHand': 'Print two sides, cut by hand',
+  'deck.print.oneSide': 'Print fronts and backs one sided, glue/cut',
+  'deck.print.twoSidesAccurate': 'Print double sided (accurate)',
+  'deck.print.twoSidesDense': 'Print double sided (dense)',
   'deck.print.twoSidesMachine': 'Print two sides, cut with a machine',
   'deck.print.comingLater': 'Coming later',
   'deck.print.orientation': 'Card orientation on the page',
   'deck.print.orientationHint': 'This setting changes the cards, not the paper.',
-  'deck.print.orientation.autoLabel': 'Auto, {orientation}, {count} cards per page',
+  'deck.print.orientation.autoLabel': 'Auto, {orientation}, {count} card faces per page',
   'deck.print.button': {
     one: 'Print {count} sheet',
     other: 'Print {count} sheets',
@@ -503,6 +515,7 @@ export const en: Catalog = {
   'printSummary.paper.LETTER': 'Letter',
   'printSummary.paper.A4': 'A4',
   'printSummary.mode.ONE_SIDE_GLUE': 'Print and glue.',
+  'printSummary.mode.TWO_SIDES_DENSE': 'Double-sided printing with the most cards per page.',
   'printSummary.mode.TWO_SIDES_HAND': 'Double-sided printing for hand cutting.',
   'printSummary.mode.TWO_SIDES_MACHINE': 'Double-sided printing for machine cutting.',
   'printSummary.capacity.sides': {

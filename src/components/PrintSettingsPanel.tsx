@@ -1,9 +1,9 @@
 import { formatNumber } from '../i18n/numbers.ts'
-import { printSummaryLabels } from '../lib/printSummaryLabels.ts'
 import type { ModeSummary, PrintMode } from '../lib/printSummary.ts'
 import type { PieceOrientation } from '../lib/geometry.ts'
 import { createTranslator } from '../i18n/messages.ts'
 import { en } from '../i18n/en.ts'
+import ChoiceTip from './ChoiceTip.tsx'
 
 export type { PaperName } from '../hooks/useSettings.ts'
 
@@ -14,26 +14,48 @@ type PrintSettingsPanelProps = {
   pieceOrientation: PieceOrientation
   summaries: Record<PrintMode, ModeSummary>
   autoSummary: ModeSummary
-  cardCount: number
   disabled: boolean
   loadingProject: boolean
   onPrintModeChange: (value: PrintMode) => void
   onPieceOrientationChange: (value: string) => void
-  showCutChoice?: boolean
   showOrientation?: boolean
-  conciseModeLine?: boolean
-  handCutFirst?: boolean
-  largeChoices?: boolean
   className?: string
 }
 
+// In the order that the person reads them. Machine cutting is not offered yet.
 const PRINT_MODES: Array<{
   value: PrintMode
   labelKey: string
+  tipKey: string
+  offered: (summaries: Record<PrintMode, ModeSummary>) => boolean
 }> = [
-  { value: 'ONE_SIDE_GLUE', labelKey: 'deck.print.oneSide' },
-  { value: 'TWO_SIDES_HAND', labelKey: 'deck.print.twoSidesHand' },
-  { value: 'TWO_SIDES_MACHINE', labelKey: 'deck.print.twoSidesMachine' },
+  {
+    value: 'TWO_SIDES_HAND',
+    labelKey: 'deck.print.twoSidesAccurate',
+    tipKey: 'print.tip.accurate',
+    offered: () => true,
+  },
+  {
+    value: 'TWO_SIDES_DENSE',
+    labelKey: 'deck.print.twoSidesDense',
+    tipKey: 'print.tip.dense',
+    // Only when it fits more cards on a page than accurate printing.
+    offered: (summaries) =>
+      summaries.TWO_SIDES_DENSE.cardsPerPage >
+      summaries.TWO_SIDES_HAND.cardsPerPage,
+  },
+  {
+    value: 'ONE_SIDE_GLUE',
+    labelKey: 'deck.print.oneSide',
+    tipKey: 'print.tip.glue',
+    offered: () => true,
+  },
+  {
+    value: 'TWO_SIDES_MACHINE',
+    labelKey: 'deck.print.twoSidesMachine',
+    tipKey: 'deck.print.comingLater',
+    offered: () => false,
+  },
 ]
 
 export default function PrintSettingsPanel({
@@ -41,102 +63,71 @@ export default function PrintSettingsPanel({
   pieceOrientation,
   summaries,
   autoSummary,
-  cardCount,
   disabled,
   loadingProject,
   onPrintModeChange,
   onPieceOrientationChange,
-  showCutChoice = true,
   showOrientation = true,
-  conciseModeLine = false,
-  handCutFirst = false,
-  largeChoices = false,
   className,
 }: PrintSettingsPanelProps) {
   const locale = new Intl.NumberFormat().resolvedOptions().locale
   const autoOrientation = autoSummary.rotated ? 'Landscape' : 'Portrait'
-  const autoCardsPerPage = formatNumber(autoSummary.cardsPerPage, locale)
   const autoLabel = translate('deck.print.orientation.autoLabel', {
     orientation: autoOrientation,
-    count: autoCardsPerPage,
+    count: formatNumber(autoSummary.cardsPerPage, locale),
   })
-  const modes = handCutFirst
-    ? [PRINT_MODES[1], PRINT_MODES[0], PRINT_MODES[2]]
-    : PRINT_MODES
 
   return (
-    <section className={className ?? 'space-y-4 rounded-[14px] border border-base-300 bg-base-100 p-5'}>
+    <section className={className ?? 'space-y-4'}>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        {showCutChoice && (
-          <legend className="mb-1 text-sm text-base-content/70">
-            {translate('deck.print.cutChoice')}
-          </legend>
-        )}
-        {modes.map(({ value, labelKey }) => {
-          const unavailable = value === 'TWO_SIDES_MACHINE'
-          const summary = summaries[value]
-          const cardsPerSide =
-            value === 'ONE_SIDE_GLUE'
-              ? summary.cardsPerPage / 2
-              : summary.cardsPerPage
-          const modeLine = unavailable
-            ? translate('deck.print.comingLater')
-            : conciseModeLine
-              ? translate(
-                  value === 'ONE_SIDE_GLUE'
-                    ? 'print.choice.glue'
-                    : 'print.choice.hand',
-                  {
-                    count: summary.sheets,
-                    cards: formatNumber(cardsPerSide, locale),
-                    sheetUnit: translate(
-                      summary.sheets === 1
-                        ? 'print.unit.sheet'
-                        : 'print.unit.sheets',
-                    ),
-                    cardUnit: translate(
-                      cardsPerSide === 1
-                        ? 'print.unit.card'
-                        : 'print.unit.cards',
-                    ),
-                  },
-                )
-              : printSummaryLabels(summaries[value], cardCount, locale).modeLine
-          return (
-            <label
-              key={value}
-              className={`flex gap-2.5 rounded-[10px] border ${
-                largeChoices
-                  ? 'min-h-[100px] items-center p-4 md:min-h-16 md:p-3'
-                  : 'min-h-11 items-start p-2.5'
-              } ${
-                unavailable ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
-              } ${
-                printMode === value
-                  ? 'border-2 border-secondary bg-neutral'
-                  : 'border-base-300'
-              }`}
-            >
-              <input
-                className={`radio radio-secondary shrink-0 ${
-                  largeChoices ? '' : 'mt-0.5'
+        <legend className="sr-only">{translate('deck.print.cutChoice')}</legend>
+        {PRINT_MODES.filter(({ offered }) => offered(summaries)).map(
+          ({ value, labelKey, tipKey }) => {
+            const summary = summaries[value]
+            const line = translate(
+              value === 'ONE_SIDE_GLUE'
+                ? 'print.choice.faces'
+                : 'print.choice.cards',
+              {
+                count: summary.sheets,
+                cards: formatNumber(summary.cardsPerPage, locale),
+              },
+            )
+            const label = translate(labelKey)
+            return (
+              <div
+                key={value}
+                className={`flex items-center gap-1 rounded-[10px] border pr-1.5 ${
+                  printMode === value
+                    ? 'border-2 border-secondary bg-neutral'
+                    : 'border-base-300'
                 }`}
-                type="radio"
-                name="print-mode"
-                value={value}
-                checked={printMode === value}
-                disabled={disabled || unavailable}
-                onChange={() => onPrintModeChange(value)}
-              />
-              <span className="min-w-0 text-sm">
-                <span className="block">{translate(labelKey)}</span>
-                <span className="block text-xs text-base-content/70">
-                  {modeLine}
-                </span>
-              </span>
-            </label>
-          )
-        })}
+              >
+                <label className="flex min-h-[84px] min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-3 pl-4 md:min-h-16 md:pl-3">
+                  <input
+                    className="radio radio-secondary shrink-0"
+                    type="radio"
+                    name="print-mode"
+                    value={value}
+                    checked={printMode === value}
+                    disabled={disabled}
+                    onChange={() => onPrintModeChange(value)}
+                  />
+                  <span className="min-w-0 text-sm">
+                    <span className="block">{label}</span>
+                    <span className="block text-xs text-base-content/70">
+                      {line}
+                    </span>
+                  </span>
+                </label>
+                <ChoiceTip
+                  label={translate('print.tip.button', { choice: label })}
+                  tip={translate(tipKey)}
+                />
+              </div>
+            )
+          },
+        )}
       </fieldset>
 
       {showOrientation && printMode === 'ONE_SIDE_GLUE' && (

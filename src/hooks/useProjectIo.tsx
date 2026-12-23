@@ -638,7 +638,7 @@ export function useProjectIo(options: UseProjectIoOptions) {
     )
   }
 
-  async function handleDownloadDuplex(kind: ExportKind) {
+  async function handleDownloadDuplex(kind: ExportKind, dense = false) {
     if (presetInProgressRef.current || projectOperationInProgressRef.current) return
     if (pageCount === 0) {
       setExportError('Add a front picture or a front color before exporting.')
@@ -657,6 +657,7 @@ export function useProjectIo(options: UseProjectIoOptions) {
           grid={grid}
           cardSize={cardSize}
           calibration={exportCalibrationPt(kind, paperProfile)}
+          dense={dense}
         />,
       ).toBlob()
       downloadBlob(

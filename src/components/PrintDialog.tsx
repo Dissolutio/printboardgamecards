@@ -17,6 +17,7 @@ import {
   type PrintMode,
   type PreviewPage,
 } from '../lib/printSummary.ts'
+import { isCalibrated } from '../lib/printerProfiles.ts'
 import type { Card, CardSide } from '../types.ts'
 import { formatNumber } from '../i18n/numbers.ts'
 import { createTranslator } from '../i18n/messages.ts'
@@ -32,11 +33,11 @@ import { Dialog } from './Dialog.tsx'
 import CalibrationPanel from './CalibrationPanel.tsx'
 import CalibrationWizard from './CalibrationWizard.tsx'
 import ExportPanel from './ExportPanel.tsx'
+import CalibratePrompt from './CalibratePrompt.tsx'
 import PageDrawing from './PageDrawing.tsx'
 import PageGallery from './PageGallery.tsx'
 import CopiesReadout, { type QuantityUpdate } from './CopiesReadout.tsx'
 import { useThumbnails } from '../hooks/useThumbnails.ts'
-import { CARD_PRESETS } from '../lib/geometry.ts'
 import { slotKey, type CardSelection } from '../lib/pageGallery.ts'
 import PrintSettingsPanel from './PrintSettingsPanel.tsx'
 
@@ -59,7 +60,6 @@ type PrintDialogProps = {
   pieceOrientation: PieceOrientation
   summaries: Record<PrintMode, ModeSummary>
   autoSummary: ModeSummary
-  cardCount: number
   missingCardCount: number
   disabled: boolean
   loadingProject: boolean
@@ -213,7 +213,6 @@ function PrintFlowDialog({
   pieceOrientation,
   summaries,
   autoSummary,
-  cardCount,
   missingCardCount,
   disabled,
   loadingProject,
@@ -232,6 +231,9 @@ function PrintFlowDialog({
 }: PrintFlowProps & { alignButtonRef: RefObject<HTMLButtonElement | null> }) {
   const [step, setStep] = useState(1)
   const [moreOpen, setMoreOpen] = useState(false)
+  // Ask about calibration once each time the dialog opens.
+  const [calibratePrompt, setCalibratePrompt] = useState<ExportKind>()
+  const calibrateAsked = useRef(false)
   const locale = new Intl.NumberFormat().resolvedOptions().locale
   const [selection, setSelection] = useState<CardSelection>()
   const galleryRef = useRef<HTMLDivElement>(null)
@@ -320,6 +322,16 @@ function PrintFlowDialog({
     return () => window.removeEventListener('keydown', handleEscape, true)
   }, [readoutOpen])
 
+  function download(kind: ExportKind) {
+    if (!calibrateAsked.current && !isCalibrated(activeProfile)) {
+      calibrateAsked.current = true
+      setSelection(undefined)
+      setCalibratePrompt(kind)
+      return
+    }
+    onDownloadDuplex(kind)
+  }
+
   function changeStep(nextStep: number) {
     setSelection(undefined)
     setStep(nextStep)
@@ -327,6 +339,7 @@ function PrintFlowDialog({
   }
 
   return (
+    <>
     <Dialog
         open={open}
         onClose={onClose}
@@ -354,7 +367,7 @@ function PrintFlowDialog({
                 isExporting={isExporting}
                 exportError={exportError}
                 onDownload={onDownload}
-                onDownloadDuplex={onDownloadDuplex}
+                onDownloadDuplex={download}
               />
             ) : (
               <button
@@ -405,16 +418,11 @@ function PrintFlowDialog({
                 pieceOrientation={pieceOrientation}
                 summaries={summaries}
                 autoSummary={autoSummary}
-                cardCount={cardCount}
                 disabled={disabled}
                 loadingProject={loadingProject}
                 onPrintModeChange={onPrintModeChange}
                 onPieceOrientationChange={onPieceOrientationChange}
-                showCutChoice={false}
                 showOrientation={false}
-                conciseModeLine
-                handCutFirst
-                largeChoices
                 className="space-y-2"
               />
             </div>
@@ -648,6 +656,19 @@ function PrintFlowDialog({
           )}
         </div>
     </Dialog>
+    <CalibratePrompt
+      open={calibratePrompt !== undefined}
+      onClose={() => setCalibratePrompt(undefined)}
+      onCalibrate={() => {
+        setCalibratePrompt(undefined)
+        onCalibrationOpen()
+      }}
+      onDownload={() => {
+        if (calibratePrompt) onDownloadDuplex(calibratePrompt)
+        setCalibratePrompt(undefined)
+      }}
+    />
+    </>
   )
 }
 
@@ -703,9 +724,12 @@ export default function PrintDialog({
 
   function closeCalibration() {
     onCalibrationClose()
+    // Step 3 has no Align button, so return to the download button there.
     restoreAlignButtonFocus(
       flowProps.open,
-      () => alignButtonRef.current,
+      () =>
+        alignButtonRef.current ??
+        document.querySelector<HTMLButtonElement>('[data-download-button]'),
       (callback) => window.requestAnimationFrame(callback),
     )
   }

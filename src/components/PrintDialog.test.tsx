@@ -47,13 +47,11 @@ function renderDialogMarkup({
   cards,
   paperName,
   printMode,
-  cardCount,
   missingCardCount = 0,
 }: {
   cards: Card[]
   paperName: 'LETTER' | 'A4'
   printMode: PrintMode
-  cardCount: number
   missingCardCount?: number
 }) {
   const summaries = summarizeAllModes({
@@ -78,7 +76,6 @@ function renderDialogMarkup({
       pieceOrientation="AUTO"
       summaries={summaries}
       autoSummary={summaries.ONE_SIDE_GLUE}
-      cardCount={cardCount}
       missingCardCount={missingCardCount}
       disabled={false}
       loadingProject={false}
@@ -129,7 +126,6 @@ describe('PrintDialog sheet counts', () => {
         cards,
         paperName,
         printMode: mode,
-        cardCount: quantity,
       })
 
       expect(summary).toEqual(summaries[mode])
@@ -152,7 +148,6 @@ describe('PrintDialog sheet counts', () => {
       ],
       paperName: 'LETTER',
       printMode: 'TWO_SIDES_HAND',
-      cardCount: 10,
       missingCardCount: 1,
     })
 

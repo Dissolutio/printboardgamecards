@@ -1,3 +1,5 @@
+import { View } from '@react-pdf/renderer'
+import { denseCutMarks } from '../lib/denseLayout.ts'
 import CardPiece from './CardPiece.tsx'
 import CropMarks from './CropMarks.tsx'
 import type { Size } from '../lib/geometry.ts'
@@ -34,17 +36,33 @@ export default function PrintPage({
             placement={placement}
             cardSize={cardSize}
             side={side}
+            clipToPaintedRect={placement.edges !== undefined}
           />
         )
       })}
       {drawCropMarks &&
-        placements.map((placement, index) => (
-          <CropMarks
-            key={`crop-marks-${index}`}
-            placement={placement}
-            cardSize={cardSize}
-          />
-        ))}
+        placements.map((placement, index) =>
+          placement.edges ? null : (
+            <CropMarks
+              key={`crop-marks-${index}`}
+              placement={placement}
+              cardSize={cardSize}
+            />
+          ),
+        )}
+      {drawCropMarks &&
+        denseCutMarks(placements.filter(({ edges }) => edges)).map(
+          (mark, index) => (
+            <View
+              key={`cut-mark-${index}`}
+              style={{
+                position: 'absolute',
+                ...mark,
+                backgroundColor: '#000000',
+              }}
+            />
+          ),
+        )}
     </>
   )
 }

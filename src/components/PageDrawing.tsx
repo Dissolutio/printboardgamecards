@@ -134,12 +134,15 @@ export default function PageDrawing({
           placement.width / 2,
           placement.height / 2,
         )
-        const bounds = {
-          x: placement.x,
-          y: placement.y,
-          width: placement.width,
-          height: placement.height,
-        }
+        // Dense cards share their cut lines, so outline the cut line.
+        const bounds = placement.edges
+          ? artworkFrame(placement, 'IMAGE', false).trim
+          : {
+              x: placement.x,
+              y: placement.y,
+              width: placement.width,
+              height: placement.height,
+            }
 
         return (
           <g

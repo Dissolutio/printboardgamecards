@@ -5,6 +5,7 @@ import {
   type Calibration,
   type Grid,
 } from '../lib/layout.ts'
+import { layoutDensePages } from '../lib/denseLayout.ts'
 import type { Card } from '../types.ts'
 import PrintPage from './PrintPage.tsx'
 
@@ -14,6 +15,8 @@ type DuplexDocProps = {
   grid: Grid
   cardSize: Size
   calibration: Calibration
+  /** Cards edge to edge. `grid` is not used then. */
+  dense?: boolean
 }
 
 export default function DuplexDoc({
@@ -22,8 +25,11 @@ export default function DuplexDoc({
   grid,
   cardSize,
   calibration,
+  dense = false,
 }: DuplexDocProps) {
-  const pagePairs = layoutDuplexPages(cards, grid, calibration)
+  const pagePairs = dense
+    ? layoutDensePages(cards, paper, cardSize, calibration)
+    : layoutDuplexPages(cards, grid, calibration)
 
   return (
     <Document>

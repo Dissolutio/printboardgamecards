@@ -29,3 +29,20 @@ describe('artworkFrame', () => {
     expect(frame.image.width).toBe(198)
   })
 })
+
+describe('artworkFrame on a dense page', () => {
+  it('cuts the picture bleed off on inner edges', () => {
+    const frame = artworkFrame(
+      {
+        x: 0, y: 0, width: 189, height: 252,
+        edges: { left: 9, top: 0, right: 0, bottom: 0 },
+      },
+      'IMAGE',
+      false,
+    )
+
+    expect(frame.trim).toEqual({ x: 9, y: 0, width: 180, height: 252 })
+    expect(frame.box).toEqual({ x: 0, y: 0, width: 189, height: 252 })
+    expect(frame.image).toEqual({ x: 0, y: -9, width: 198, height: 270 })
+  })
+})

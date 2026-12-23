@@ -1,4 +1,5 @@
 import { DEFAULT_BLEED } from './geometry.ts'
+import type { Edges } from './layout.ts'
 import type { BleedMode } from '../types.ts'
 
 type Rect = { x: number; y: number; width: number; height: number }
@@ -15,7 +16,7 @@ export type ArtworkFrame = {
 
 /** Mirrors the picture placement that `src/pdf/CardPiece.tsx` prints. */
 export function artworkFrame(
-  placement: Rect & { paintedBleed?: number },
+  placement: Rect & { paintedBleed?: number; edges?: Edges },
   bleedMode: BleedMode,
   rotated: boolean,
 ): ArtworkFrame {
@@ -32,11 +33,18 @@ export function artworkFrame(
     width / 2,
     height / 2,
   )
+  // A dense card has its own bleed on each side.
+  const edges = placement.edges ?? {
+    left: bleed,
+    top: bleed,
+    right: bleed,
+    bottom: bleed,
+  }
   const trim = {
-    x: box.x + bleed,
-    y: box.y + bleed,
-    width: width - 2 * bleed,
-    height: height - 2 * bleed,
+    x: box.x + edges.left,
+    y: box.y + edges.top,
+    width: width - edges.left - edges.right,
+    height: height - edges.top - edges.bottom,
   }
   const extra = bleedMode === 'IMAGE' ? DEFAULT_BLEED : 0
 
