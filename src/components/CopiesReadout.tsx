@@ -1,7 +1,7 @@
-import { useState, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useHoldRepeat } from '../hooks/useHoldRepeat.ts'
 import type { Size } from '../lib/geometry.ts'
-import { clampQuantity, MAX_COPIES } from '../lib/deck.ts'
+import { clampQuantity, MAX_COPIES, minusStep } from '../lib/deck.ts'
 import type { Card, CardSide } from '../types.ts'
 import { formatNumber, parseLocaleNumber } from '../i18n/numbers.ts'
 import { createTranslator } from '../i18n/messages.ts'
@@ -38,10 +38,19 @@ export default function CopiesReadout({
 }: CopiesReadoutProps) {
   const [draft, setDraft] = useState<string>()
   const locale = new Intl.NumberFormat().resolvedOptions().locale
-  const atMin = card.quantity <= 1
+  const atMin = card.quantity <= 0
   const atMax = card.quantity >= MAX_COPIES
+  const minusRef = useRef<HTMLButtonElement>(null)
   const decrease = useHoldRepeat(
-    () => onChange((current) => current - 1),
+    (repeated) => {
+      let changed = true
+      onChange((current) => {
+        const next = minusStep(current, repeated)
+        changed = next !== current
+        return next
+      })
+      return changed
+    },
     disabled || atMin,
   )
   const increase = useHoldRepeat(
@@ -51,6 +60,13 @@ export default function CopiesReadout({
   const source =
     side === 'front' ? card.frontProcessedSrc : card.backProcessedSrc
   const cardLabel = translate('print.copies.card', { number })
+
+  // The minus button turns off at 0. Keep keyboard focus in the bar.
+  useLayoutEffect(() => {
+    if (atMin && document.activeElement === minusRef.current) {
+      plusRef.current?.focus()
+    }
+  }, [atMin, plusRef])
 
   function commit() {
     if (draft === undefined) return
@@ -78,9 +94,17 @@ export default function CopiesReadout({
           alt=""
         />
       </div>
-      <strong className="min-w-0 flex-1 text-sm leading-tight">{cardLabel}</strong>
+      <p className="m-0 min-w-0 flex-1 text-sm leading-tight">
+        <strong className="block">{cardLabel}</strong>
+        {atMin && (
+          <span className="block text-xs text-[#ffd978]">
+            {translate('print.copies.none')}
+          </span>
+        )}
+      </p>
       <button
         {...decrease}
+        ref={minusRef}
         className={BUTTON}
         type="button"
         disabled={disabled || atMin}

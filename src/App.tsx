@@ -41,7 +41,7 @@ import {
   layoutDuplexPages,
   layoutPrintAndGlue,
 } from './lib/layout.ts'
-import { hasPrintableFront } from './lib/piece.ts'
+import { needsFrontCount } from './lib/deck.ts'
 import { offersDense } from './lib/denseLayout.ts'
 import {
   summarizeAllModes,
@@ -366,8 +366,7 @@ function App() {
     mode: 'ONE_SIDE_GLUE',
   })
   const cardCount = cards.length
-  const missingFrontCount = cards.filter((card) => !hasPrintableFront(card))
-    .length
+  const missingFrontCount = needsFrontCount(cards)
   async function handlePresetChange(nextPreset: PresetName) {
     if (
       nextPreset === presetName ||
