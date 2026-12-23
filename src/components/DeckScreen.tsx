@@ -1,4 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createTranslator } from '../i18n/messages.ts'
+import { en } from '../i18n/en.ts'
+import { useCardSelection } from '../hooks/useCardSelection.ts'
+import { isBlankDeck } from '../lib/selection.ts'
+import SelectionBar from './SelectionBar.tsx'
 import type { CardSide } from '../types.ts'
 import type { ModeSummary } from '../lib/printSummary.ts'
 import type { Size } from '../lib/geometry.ts'
@@ -8,7 +13,15 @@ import DeckFooter from './DeckFooter.tsx'
 import DeckHeader from './DeckHeader.tsx'
 import CardList from './CardList.tsx'
 
+const translate = createTranslator(en, 'en')
+const HIGHLIGHT_MS = 2000
+
+type FocusTarget = { cardId: string } | 'selectButton'
+
 type DeckScreenProps = {
+  deckVersion: number
+  onDuplicateCards: (cardIds: ReadonlySet<string>) => string[]
+  onDeleteCards: (cardIds: ReadonlySet<string>) => void
   cards: Card[]
   cardSize: Size
   projectName: string
@@ -36,6 +49,9 @@ type DeckScreenProps = {
 }
 
 export default function DeckScreen({
+  deckVersion,
+  onDuplicateCards,
+  onDeleteCards,
   cards,
   cardSize,
   projectName,
@@ -62,6 +78,89 @@ export default function DeckScreen({
   onOpenCard,
 }: DeckScreenProps) {
   const [side, setSide] = useState<CardSide>('front')
+  const selection = useCardSelection(cards, deckVersion)
+  const [highlightIds, setHighlightIds] = useState<ReadonlySet<string>>()
+  const pendingFocus = useRef<FocusTarget>(undefined)
+  const longPressedId = useRef<string>(undefined)
+  const selectDisabled = disabled || isBlankDeck(cards)
+
+  useEffect(() => {
+    const target = pendingFocus.current
+    if (!target) return
+    pendingFocus.current = undefined
+    if (target === 'selectButton') {
+      // One button is for phones and one is for wide screens. Focus the visible one.
+      const button = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('[data-select-button]'),
+      ).find((element) => element.getClientRects().length > 0)
+      if (button && !button.disabled) {
+        button.focus()
+        return
+      }
+    }
+    const tiles = Array.from(document.querySelectorAll<HTMLElement>('[data-card-tile]'))
+    const tile =
+      target === 'selectButton'
+        ? tiles[0]
+        : tiles.find((element) => element.dataset.cardId === target.cardId)
+    tile?.focus()
+  })
+
+  useEffect(() => {
+    if (!highlightIds) return
+    const first = document.querySelector('[data-new-card]')
+    first?.closest('[data-card-tile]')?.scrollIntoView?.({ block: 'nearest' })
+    const timer = window.setTimeout(() => setHighlightIds(undefined), HIGHLIGHT_MS)
+    return () => window.clearTimeout(timer)
+  }, [highlightIds])
+
+  function startSelecting(cardId?: string) {
+    longPressedId.current = cardId
+    const focusId = cardId ?? cards[0]?.id
+    if (focusId) pendingFocus.current = { cardId: focusId }
+    setHighlightIds(undefined)
+    selection.start(cardId)
+    if (cardId) navigator.vibrate?.(10)
+  }
+
+  function stopSelecting() {
+    const cardId = longPressedId.current
+    pendingFocus.current =
+      cardId && cards.some((card) => card.id === cardId) ? { cardId } : 'selectButton'
+    selection.stop()
+  }
+
+  const stopSelectingRef = useRef(stopSelecting)
+  useEffect(() => {
+    stopSelectingRef.current = stopSelecting
+  })
+
+  useEffect(() => {
+    if (!selection.active) return
+    function handleEscape(event: KeyboardEvent) {
+      // An open dialog or menu is on top, so Escape belongs to it.
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return
+      event.preventDefault()
+      stopSelectingRef.current()
+    }
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [selection.active])
+
+  function duplicateSelected() {
+    const newIds = onDuplicateCards(selection.ids)
+    if (newIds.length === 0) return
+    pendingFocus.current = { cardId: newIds[0]! }
+    setHighlightIds(new Set(newIds))
+    selection.stop()
+  }
+
+  function deleteSelected() {
+    pendingFocus.current = 'selectButton'
+    onDeleteCards(selection.ids)
+    selection.stop()
+  }
 
   return (
     <main className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-[#10141c] text-[#e8ecf4]">
@@ -87,9 +186,26 @@ export default function DeckScreen({
         onAlignPrinter={onAlignPrinter}
         onAdjustPdf={onAdjustPdf}
         onHelp={onHelp}
+        selecting={selection.active}
+        selectDisabled={selectDisabled}
+        onStartSelecting={() => startSelecting()}
       />
-      <div className="flex shrink-0 justify-center px-4 pt-2 min-[700px]:hidden">
-        <SideSwitch side={side} onChange={setSide} />
+      <div className="flex shrink-0 items-stretch justify-center gap-2 px-4 pt-2 min-[700px]:hidden">
+        <div className="min-w-0 flex-1">
+          <SideSwitch side={side} onChange={setSide} />
+        </div>
+        <button
+          data-select-button
+          aria-label={translate('deck.select.startName')}
+          className={`btn btn-outline h-auto min-h-11 shrink-0 rounded-[10px] border-[#2c3547] px-3 ${
+            selection.active ? 'invisible' : ''
+          }`}
+          type="button"
+          disabled={selectDisabled}
+          onClick={() => startSelecting()}
+        >
+          {translate('deck.select.start')}
+        </button>
       </div>
       <CardList
         cards={cards}
@@ -99,13 +215,34 @@ export default function DeckScreen({
         onAdd={onAddCard}
         onSelect={onOpenCard}
         onStartStarterDeck={onStarterDeck}
+        selection={selection.active ? selection.ids : undefined}
+        highlightIds={highlightIds}
+        onToggle={selection.toggle}
+        onLongPress={startSelecting}
       />
-      <DeckFooter
-        summary={summary}
-        missingFrontCount={missingFrontCount}
-        disabled={disabled}
-        onPrint={onOpenPrint}
-      />
+      <div className="relative mt-auto shrink-0">
+        {/* The footer keeps its space, so that the cards do not move. */}
+        <div className={selection.active ? 'invisible' : ''}>
+          <DeckFooter
+            summary={summary}
+            missingFrontCount={missingFrontCount}
+            disabled={disabled}
+            onPrint={onOpenPrint}
+          />
+        </div>
+        {selection.active && (
+          <SelectionBar
+            selectedCount={selection.ids.size}
+            allSelected={selection.ids.size === cards.length}
+            disabled={disabled}
+            onSelectAll={selection.selectAll}
+            onClear={selection.clear}
+            onDuplicate={duplicateSelected}
+            onDelete={deleteSelected}
+            onDone={stopSelecting}
+          />
+        )}
+      </div>
     </main>
   )
 }

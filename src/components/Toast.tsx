@@ -12,7 +12,7 @@ export default function Toast({
   onAction,
 }: ToastProps) {
   const toastRef = useRef<HTMLDivElement>(null)
-  const [bottom, setBottom] = useState(16)
+  const [bottom, setBottom] = useState(96)
 
   useEffect(() => {
     function keepDownloadVisible() {
@@ -20,7 +20,8 @@ export default function Toast({
       if (!toast) return
       const height = toast.getBoundingClientRect().height
       const viewportHeight = window.innerHeight
-      let nextBottom = window.innerWidth < 700 ? 96 : 16
+      // Stays above the footer and the card selection bar.
+      let nextBottom = 96
       const downloadButtons = document.querySelectorAll<HTMLButtonElement>(
         '[data-download-button]',
       )

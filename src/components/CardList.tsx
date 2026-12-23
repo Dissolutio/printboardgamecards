@@ -4,6 +4,8 @@ import { en } from '../i18n/en.ts'
 import { formatNumber } from '../i18n/numbers.ts'
 import { calculateDeckGrid, showAddCardLabel } from '../lib/deckGrid.ts'
 import { hasBackground } from '../lib/piece.ts'
+import { createLongPress } from '../lib/longPress.ts'
+import { isBlankDeck } from '../lib/selection.ts'
 import type { Size } from '../lib/geometry.ts'
 import type { Card, CardSide } from '../types.ts'
 import CardFace from './CardFace.tsx'
@@ -19,16 +21,11 @@ type CardListProps = {
   onAdd: () => void
   onSelect: (cardId: string, side: CardSide) => void
   onStartStarterDeck: () => void
-}
-
-function isBlankDeck(cards: Card[]): boolean {
-  return (
-    cards.length === 1 &&
-    !cards[0]?.frontSrc &&
-    !cards[0]?.backSrc &&
-    !hasBackground(cards[0]!, 'front') &&
-    !hasBackground(cards[0]!, 'back')
-  )
+  /** The chosen card ids in selection mode. Undefined outside selection mode. */
+  selection?: ReadonlySet<string>
+  highlightIds?: ReadonlySet<string>
+  onToggle?: (cardId: string) => void
+  onLongPress?: (cardId: string) => void
 }
 
 export default function CardList({
@@ -39,7 +36,13 @@ export default function CardList({
   onAdd,
   onSelect,
   onStartStarterDeck,
+  selection,
+  highlightIds,
+  onToggle,
+  onLongPress,
 }: CardListProps) {
+  const [longPress] = useState(() => createLongPress())
+  const selecting = selection !== undefined
   const gridAreaRef = useRef<HTMLDivElement>(null)
   const [area, setArea] = useState({ width: 358, height: 600 })
   const blankDeck = isBlankDeck(cards)
@@ -56,6 +59,13 @@ export default function CardList({
   const locale = new Intl.NumberFormat().resolvedOptions().locale
   const tileWidth = `${grid.tileWidth}px`
   const tileHeight = `${grid.tileHeight}px`
+  const checkSize = `${Math.round(Math.min(26, Math.max(16, grid.tileWidth * 0.3)))}px`
+
+  useEffect(() => () => longPress.cancel(), [longPress])
+
+  useEffect(() => {
+    if (disabled) longPress.cancel()
+  }, [disabled, longPress])
 
   useEffect(() => {
     const element = gridAreaRef.current
@@ -91,6 +101,8 @@ export default function CardList({
         compactDeck ? 'max-[699px]:max-h-[45vh]' : ''
       }`}
       aria-label={translate('deck.grid.label')}
+      onScroll={longPress.cancel}
+      onDragStart={(event) => event.preventDefault()}
     >
       <div className={`flex flex-col ${blankDeck ? 'my-auto' : ''}`}>
         <div
@@ -113,28 +125,88 @@ export default function CardList({
                 : `deck.tile.${side}.picture`
             const label = translate(labelKey, { number: index + 1 })
 
+            const checked = selection?.has(card.id) ?? false
+
             return (
               <button
                 key={card.id}
                 data-card-tile
                 data-card-id={card.id}
                 aria-label={label}
-                className={`relative min-w-0 overflow-hidden rounded-[5px] bg-[#1b2130] p-0 text-left ${
-                  isEmpty ? 'border-0' : 'border border-[#2c3547]'
+                role={selecting ? 'checkbox' : undefined}
+                aria-checked={selecting ? checked : undefined}
+                className={`relative min-w-0 select-none overflow-hidden rounded-[5px] bg-[#1b2130] p-0 text-left [-webkit-touch-callout:none] [&_img]:pointer-events-none ${
+                  isEmpty || checked ? 'border-0' : 'border border-[#2c3547]'
                 }`}
                 type="button"
                 disabled={disabled}
                 style={{ width: tileWidth, height: tileHeight }}
-                onClick={() => onSelect(card.id, side)}
+                onPointerDown={(event) => {
+                  if (!event.isPrimary) {
+                    longPress.cancel()
+                  } else if (event.button === 0 && !disabled) {
+                    longPress.down(
+                      event.clientX,
+                      event.clientY,
+                      selecting || !onLongPress ? undefined : () => onLongPress(card.id),
+                    )
+                  }
+                }}
+                onPointerMove={(event) => longPress.move(event.clientX, event.clientY)}
+                onPointerUp={longPress.cancel}
+                onPointerCancel={longPress.cancel}
+                onPointerLeave={longPress.cancel}
+                onContextMenu={(event) => event.preventDefault()}
+                onClick={(event) => {
+                  // The release after a long press must not act as a tap.
+                  if (longPress.takeClick(event.detail)) return
+                  if (selecting) onToggle?.(card.id)
+                  else onSelect(card.id, side)
+                }}
               >
-                <CardFace
-                  card={card}
-                  side={side}
-                  cardSize={cardSize}
-                  showBleedRing={card.bleedMode === 'COLOR'}
-                  className="h-full w-full"
-                  alt={label}
-                />
+                <span
+                  className={`block h-full w-full overflow-hidden rounded-[inherit] transition-transform motion-reduce:transition-none ${
+                    checked ? 'scale-[0.92] brightness-75' : ''
+                  }`}
+                >
+                  <CardFace
+                    card={card}
+                    side={side}
+                    cardSize={cardSize}
+                    showBleedRing={card.bleedMode === 'COLOR'}
+                    className="h-full w-full"
+                    alt={label}
+                  />
+                </span>
+                {checked && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-[5px] border-[3px] border-[#8f7bff]"
+                  />
+                )}
+                {highlightIds?.has(card.id) && (
+                  <span
+                    aria-hidden="true"
+                    data-new-card
+                    className="pointer-events-none absolute inset-0 rounded-[5px] border-4 border-[#8f7bff] motion-safe:animate-pulse"
+                  />
+                )}
+                {selecting && (
+                  <span
+                    aria-hidden="true"
+                    data-check-circle
+                    className={`pointer-events-none absolute left-[3px] top-[3px] flex items-center justify-center rounded-full border-2 border-white shadow-[0_0_0_1.5px_#10141c] ${
+                      checked ? 'bg-[#6a48f5]' : 'bg-[#10141c]/50'
+                    }`}
+                    style={{ width: checkSize, height: checkSize }}
+                  >
+                    {checked && (
+                      <svg viewBox="0 0 16 16" className="h-[75%] w-[75%]" fill="none" stroke="#ffffff" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m3 8.5 3.2 3L13 4.5" />
+                      </svg>
+                    )}
+                  </span>
+                )}
                 {card.quantity > 1 && (
                   <span
                     aria-label={translate('card.copyCount.output', {
@@ -150,9 +222,9 @@ export default function CardList({
           })}
           <button
             aria-label={translate('deck.addCard')}
-            className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-[5px] border-2 border-dashed border-[#55617a] bg-transparent p-1 text-center text-sm text-[#a3adc2]"
+            className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-[5px] border-2 border-dashed border-[#55617a] bg-transparent p-1 text-center text-sm text-[#a3adc2] disabled:opacity-40"
             type="button"
-            disabled={disabled}
+            disabled={disabled || selecting}
             style={{ width: tileWidth, height: tileHeight }}
             onClick={onAdd}
           >
@@ -178,6 +250,13 @@ export default function CardList({
           </div>
         )}
       </div>
+      {selecting && (
+        // On short wide screens the action bar covers the end of the list.
+        <div
+          aria-hidden="true"
+          className="hidden h-20 shrink-0 min-[700px]:[@media(max-height:859px)]:block"
+        />
+      )}
     </section>
   )
 }
