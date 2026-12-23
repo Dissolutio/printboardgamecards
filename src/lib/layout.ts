@@ -6,7 +6,7 @@ import {
   type calculateTightGrid,
 } from './geometry.ts'
 import type { CardSide } from '../types.ts'
-import { hasBackground } from './piece.ts'
+import { hasBackground, hasPrintableFront } from './piece.ts'
 
 export type Grid = ReturnType<typeof calculateGrid>
 export type TightGrid = ReturnType<typeof calculateTightGrid>
@@ -28,7 +28,7 @@ export type Page = {
 
 export function layoutPages(cards: Card[], grid: Grid): Page[] {
   const printableCards = cards.flatMap((card) =>
-    card.frontProcessedSrc && card.frontCrop
+    hasPrintableFront(card)
       ? Array.from({ length: card.quantity }, () => card)
       : [],
   )
@@ -78,9 +78,7 @@ export type PrintAndGluePage = {
 }
 
 export function layoutPrintAndGlue(cards: Card[], grid: TightGrid): PrintAndGluePage[] {
-  const printableCards = cards.filter(
-    (card) => card.frontProcessedSrc && card.frontCrop,
-  )
+  const printableCards = cards.filter(hasPrintableFront)
   const fronts = printableCards.flatMap((card) =>
     Array.from({ length: card.quantity }, () => ({ card, side: 'front' as const })),
   )

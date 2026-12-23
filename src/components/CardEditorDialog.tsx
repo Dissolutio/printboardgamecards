@@ -1,14 +1,20 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react'
 import CardEditor from './CardEditor.tsx'
 import { Dialog } from './Dialog.tsx'
-import { useConfirm } from './useConfirm.tsx'
-import QuantityStepper from './QuantityStepper.tsx'
 import { createTranslator } from '../i18n/messages.ts'
 import { en } from '../i18n/en.ts'
 import type { Size } from '../lib/geometry.ts'
 import { hasBackground } from '../lib/piece.ts'
 import type { BleedMode, Card, CardSide } from '../types.ts'
 import type { useCards } from '../hooks/useCards.ts'
+import { useEditPulse } from '../hooks/useEditPulse.ts'
+import type { CropTool } from './SideCrop.tsx'
 import { cardTileForFocus } from './dialogFocus.ts'
 
 const translate = createTranslator(en, 'en')
@@ -25,24 +31,60 @@ export function BackUsePanel({
   onUse: () => void
 }) {
   return (
-    <section className="back-use-panel space-y-3 rounded-xl border border-[#2c3547] bg-[#1f2633] p-4 max-[699px]:space-y-0">
+    <section className="back-use-panel flex min-w-0 flex-1 flex-col">
       {count > 1 && (
-        <p className="text-sm">
+        <p className="text-xs text-[#a3adc2] max-[699px]:sr-only">
           {translate('cardEditor.back.count', { count })}
         </p>
       )}
       <button
-        className="back-use-button btn btn-primary min-h-11 w-full"
+        className="back-use-button btn btn-outline h-auto min-h-11 w-full px-2 leading-tight"
         type="button"
         disabled={disabled || !card.backSrc || !card.backCrop || count < 1}
         onClick={onUse}
       >
         {translate('cardEditor.back.useForEveryCard')}
       </button>
-      <p className="back-use-hint text-sm text-[#a3adc2]">
+      <p className="back-use-hint sr-only">
         {translate('cardEditor.back.hint')}
       </p>
     </section>
+  )
+}
+
+function HistoryButton({
+  direction,
+  disabled,
+  pulse,
+  onClick,
+}: {
+  direction: 'undo' | 'redo'
+  disabled: boolean
+  pulse: number
+  onClick: () => void
+}) {
+  return (
+    <span className="relative inline-flex shrink-0 rounded-lg">
+      <button
+        aria-label={translate(direction === 'undo' ? 'undo.button' : 'redo.button')}
+        title={translate(direction === 'undo' ? 'undo.button' : 'redo.button')}
+        className="btn h-11 min-h-11 w-11 border border-[#2c3547] bg-[#1f2633] p-0"
+        type="button"
+        disabled={disabled}
+        onClick={onClick}
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path
+            d={
+              direction === 'undo'
+                ? 'M9 14 4 9l5-5M4 9h9a7 7 0 1 1 0 14h-2'
+                : 'm15 14 5-5-5-5m5 5h-9a7 7 0 1 0 0 14h2'
+            }
+          />
+        </svg>
+      </button>
+      {pulse > 0 && <span key={pulse} aria-hidden="true" className="edit-pulse" />}
+    </span>
   )
 }
 
@@ -55,7 +97,6 @@ type CardEditorDialogProps = {
   initialSide: CardSide
   onSelect: (cardId: string) => void
   onBleedModeChange: (cardId: string, mode: BleedMode) => void
-  onDelete: (cardId: string) => void
 }
 
 export default function CardEditorDialog({
@@ -67,23 +108,23 @@ export default function CardEditorDialog({
   initialSide,
   onSelect,
   onBleedModeChange,
-  onDelete,
 }: CardEditorDialogProps) {
   const {
     cards,
     selectedId,
     errors,
-    handleQuantityStep,
+    canUndo,
+    canRedo,
+    historyPosition,
+    openHistoryScope,
     updateCard,
     handleImageSelect,
     handleImageRemove,
     handleCropChange,
     handleProcessedImage,
     handleError,
-    handleDuplicateCard,
     handleUseBackForEveryCard,
   } = cardState
-  const { confirm, dialog: deleteDialog } = useConfirm()
   const [tabState, setTabState] = useState<{ open: boolean; side: CardSide }>({
     open,
     side: initialSide,
@@ -92,7 +133,8 @@ export default function CardEditorDialog({
     front: null,
     back: null,
   })
-  const menuRef = useRef<HTMLDetailsElement>(null)
+  const [openTool, setOpenTool] = useState<CropTool | null>()
+  const [announcement, setAnnouncement] = useState('')
   const wasOpen = useRef(open)
   const cardIndex = cards.findIndex((card) => card.id === selectedId)
   const card = cards[cardIndex]
@@ -101,6 +143,26 @@ export default function CardEditorDialog({
     setTabState({ open, side: open ? initialSide : tabState.side })
   }
   const side = tabState.side
+
+  // Undo and redo in the editor reach only edits made since it opened.
+  useEffect(() => {
+    if (!open) return
+    return openHistoryScope()
+  }, [open, openHistoryScope])
+
+  // Undo can change the other side. Show the side that changed.
+  const showEditedSide = useCallback((sides: CardSide[]) => {
+    setTabState((current) =>
+      sides.includes(current.side) ? current : { ...current, side: sides[0]! },
+    )
+  }, [])
+  const pulse = useEditPulse({
+    active: open,
+    cards,
+    selectedId,
+    position: historyPosition,
+    onEdit: showEditedSide,
+  })
 
   useEffect(() => {
     if (wasOpen.current && !open) {
@@ -112,22 +174,6 @@ export default function CardEditorDialog({
     }
     wasOpen.current = open
   }, [cardIndex, open, selectedId])
-
-  useEffect(() => {
-    if (!open) return
-
-    function closeMenuOutside(event: PointerEvent) {
-      if (
-        menuRef.current?.open &&
-        !menuRef.current.contains(event.target as Node)
-      ) {
-        menuRef.current.open = false
-      }
-    }
-
-    document.addEventListener('pointerdown', closeMenuOutside)
-    return () => document.removeEventListener('pointerdown', closeMenuOutside)
-  }, [open])
 
   if (!card || cardIndex < 0) return null
 
@@ -168,17 +214,11 @@ export default function CardEditorDialog({
     }
   }
 
-  async function handleDelete(cardId: string) {
-    if (menuRef.current) menuRef.current.open = false
-    const confirmed = await confirm({
-      title: translate('cardEditor.delete.title'),
-      message: translate('cardEditor.delete.message'),
-      confirmLabel: translate('cardEditor.delete.confirm'),
-      destructive: true,
-    })
-    if (!confirmed) return
-    onDelete(cardId)
-    onClose()
+  function restore(direction: 'undo' | 'redo') {
+    cardState[direction]()
+    setAnnouncement(
+      translate(direction === 'undo' ? 'cardEditor.undone' : 'cardEditor.redone'),
+    )
   }
 
   const backPanel =
@@ -194,7 +234,6 @@ export default function CardEditorDialog({
     ) : undefined
 
   return (
-    <>
     <Dialog
       open={open}
       onClose={onClose}
@@ -203,22 +242,10 @@ export default function CardEditorDialog({
       panelClassName="card-editor-dialog"
       bodyClassName="card-editor-dialog-body"
       footer={
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-[#a3adc2]">
-            {translate('cardEditor.copies')}
-          </span>
-          <QuantityStepper
-            quantity={card.quantity}
-            cardLabel={title}
-            groupLabel={translate('cardEditor.copies')}
-            disabled={disabled}
-            decreaseLabel={translate('cardEditor.copies.fewer')}
-            increaseLabel={translate('cardEditor.copies.more')}
-            onStep={(direction) => handleQuantityStep(card.id, direction)}
-          />
-          <span className="flex-1" />
+        <div className="flex items-center justify-end gap-2">
+          {backPanel}
           <button
-            className="btn btn-primary min-h-11 px-6"
+            className="btn btn-primary min-h-11 shrink-0 px-6"
             type="button"
             onClick={side === 'front' ? () => moveTab('back') : onClose}
           >
@@ -227,8 +254,11 @@ export default function CardEditorDialog({
         </div>
       }
     >
-      <div className="flex min-h-full flex-col gap-3">
-        <div className="flex shrink-0 items-center gap-2 border-b border-[#2c3547] pb-2">
+      <div className="flex min-h-full flex-col">
+        <p className="sr-only" role="status">
+          {announcement}
+        </p>
+        <div className="flex shrink-0 items-center gap-1 pt-1">
           <button
             className="btn min-h-11 w-11 border border-[#2c3547] bg-transparent p-0 text-2xl"
             type="button"
@@ -246,7 +276,7 @@ export default function CardEditorDialog({
           >
             ‹
           </button>
-          <span aria-hidden="true" className="flex-1 whitespace-nowrap text-sm text-[#a3adc2]">
+          <span aria-hidden="true" className="min-w-0 flex-1 text-center text-sm leading-tight text-[#a3adc2]">
             {title}
           </span>
           <button
@@ -258,67 +288,33 @@ export default function CardEditorDialog({
           >
             ›
           </button>
-          <details
-            ref={menuRef}
-            className="dropdown dropdown-end"
-            onKeyDownCapture={(event) => {
-              if (event.key !== 'Escape') return
-              event.preventDefault()
-              event.stopPropagation()
-              if (menuRef.current) menuRef.current.open = false
-            }}
-          >
-            <summary
-              className="btn min-h-11 w-11 list-none border border-[#2c3547] bg-transparent p-0 text-xl"
-              aria-label={translate('cardEditor.menu')}
-            >
-              …
-            </summary>
-            <ul className="menu dropdown-content z-30 mt-2 w-48 rounded-box border border-[#2c3547] bg-[#1f2633] p-2 shadow">
-              <li>
-                <button
-                  className="min-h-11"
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => {
-                    if (menuRef.current) menuRef.current.open = false
-                    handleDuplicateCard(card.id)
-                  }}
-                >
-                  {translate('cardEditor.footer.duplicate')}
-                </button>
-              </li>
-              <li>
-                <button
-                  className="min-h-11 text-[#ff7aa2]"
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => void handleDelete(card.id)}
-                >
-                  {translate('cardEditor.footer.delete')}
-                </button>
-              </li>
-            </ul>
-          </details>
+          <span aria-hidden="true" className="w-1" />
+          <HistoryButton
+            direction="undo"
+            disabled={disabled || !canUndo}
+            pulse={pulse}
+            onClick={() => restore('undo')}
+          />
+          <HistoryButton
+            direction="redo"
+            disabled={disabled || !canRedo}
+            pulse={0}
+            onClick={() => restore('redo')}
+          />
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <div
-            className="grid min-w-0 flex-1 shrink-0 grid-cols-2 gap-2"
-            role="tablist"
-            aria-label={translate('cardEditor.tabs.label')}
-          >
+        <div
+          className="card-tabs shrink-0"
+          role="tablist"
+          aria-label={translate('cardEditor.tabs.label')}
+        >
           {(['front', 'back'] as const).map((tabSide) => (
             <button
               key={tabSide}
               ref={(element) => {
                 tabRefs.current[tabSide] = element
               }}
-              className={`flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg border-b-[3px] px-3 ${
-                side === tabSide
-                  ? 'border-[#8f7bff] font-semibold text-[#e8ecf4]'
-                  : 'border-transparent bg-[#1f2633] text-[#a3adc2]'
-              }`}
+              className="card-tab"
               type="button"
               role="tab"
               id={`card-editor-tab-${tabSide}`}
@@ -331,16 +327,31 @@ export default function CardEditorDialog({
               onKeyDown={handleTabKeyDown}
             >
               {translate(tabSide === 'front' ? 'cardEditor.tabs.front.step' : 'cardEditor.tabs.back.step')}
-              <span className={sideIsDone(tabSide) ? 'text-[#7ee2a8]' : 'text-[#a3adc2]'}>
-                {translate(sideIsDone(tabSide) ? 'cardEditor.side.done' : 'cardEditor.side.empty')}
-              </span>
+              {sideIsDone(tabSide) ? (
+                <svg
+                  role="img"
+                  aria-label={translate('cardEditor.side.done')}
+                  viewBox="0 0 16 16"
+                  className="h-4 w-4 text-[#7ee2a8]"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                >
+                  <path d="m3 8.5 3.5 3.5L13 4.5" />
+                </svg>
+              ) : (
+                <span
+                  role="img"
+                  aria-label={translate('cardEditor.side.empty')}
+                  className="h-2 w-2 rounded-full border border-current"
+                />
+              )}
             </button>
           ))}
-          </div>
         </div>
 
         <div
-          className="flex min-h-0 flex-1"
+          className="flex min-h-0 flex-1 pt-2"
           role="tabpanel"
           id="card-editor-panel"
           aria-labelledby={`card-editor-tab-${side}`}
@@ -349,13 +360,18 @@ export default function CardEditorDialog({
             key={card.id}
             card={card}
             side={side}
-            backPanel={backPanel}
+            openTool={openTool}
+            onOpenToolChange={setOpenTool}
+            pulse={pulse}
             cardSize={cardSize}
             errors={errors}
             onCardChange={updateCard}
             onBleedModeChange={onBleedModeChange}
             onImageSelect={handleImageSelect}
-            onImageRemove={handleImageRemove}
+            onImageRemove={(removedSide) => {
+              handleImageRemove(removedSide)
+              setAnnouncement(translate('undo.toast.imageRemoved'))
+            }}
             onCropChange={handleCropChange}
             onProcessedImage={handleProcessedImage}
             onError={handleError}
@@ -363,7 +379,5 @@ export default function CardEditorDialog({
         </div>
       </div>
     </Dialog>
-      {deleteDialog}
-    </>
   )
 }

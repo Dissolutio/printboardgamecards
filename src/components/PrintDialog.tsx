@@ -1,4 +1,6 @@
 import {
+  useDeferredValue,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -7,7 +9,7 @@ import {
 } from 'react'
 import type { PaperName, PresetName } from '../hooks/useSettings.ts'
 import type { usePrinterProfiles } from '../hooks/usePrinterProfiles.ts'
-import type { PieceOrientation, Size } from '../lib/geometry.ts'
+import { CARD_PRESETS, type PieceOrientation, type Size } from '../lib/geometry.ts'
 import type { PrinterProfile, PrinterProfiles, ExportKind } from '../lib/printerProfiles.ts'
 import {
   previewPages,
@@ -21,15 +23,20 @@ import { createTranslator } from '../i18n/messages.ts'
 import { en } from '../i18n/en.ts'
 import {
   missingCardsWarning,
-  printableCardCount,
+  printableCopies,
   restoreAlignButtonFocus,
   showCardOrientation,
   twoSidedWindowSetting,
 } from '../hooks/printDialogUtils.ts'
 import { Dialog } from './Dialog.tsx'
 import CalibrationPanel from './CalibrationPanel.tsx'
+import CalibrationWizard from './CalibrationWizard.tsx'
 import ExportPanel from './ExportPanel.tsx'
 import PageDrawing from './PageDrawing.tsx'
+import PageGallery from './PageGallery.tsx'
+import CopiesReadout, { type QuantityUpdate } from './CopiesReadout.tsx'
+import { useThumbnails } from '../hooks/useThumbnails.ts'
+import { slotKey, type CardSelection } from '../lib/pageGallery.ts'
 import PrintSettingsPanel from './PrintSettingsPanel.tsx'
 
 const translate = createTranslator(en, 'en')
@@ -67,6 +74,7 @@ type PrintDialogProps = {
   onSelectPrinter: (id: string) => void
   onDownload: () => void
   onDownloadDuplex: (kind: ExportKind) => void
+  onQuantityChange: (cardId: string, update: QuantityUpdate) => void
 }
 
 type PrintFlowProps = Omit<
@@ -118,8 +126,12 @@ function PageSummary({
   pageCountLabel,
   pageCountForCardsLabel,
   locale,
+  thumbnails,
+  rotated,
   largePages = false,
 }: {
+  thumbnails: ReadonlyMap<string, string>
+  rotated: boolean
   illustrations: Array<{ page: PreviewPage; side: CardSide }>
   paper: Size
   cards: Card[]
@@ -144,6 +156,8 @@ function PageSummary({
             paper={paper}
             cards={cards}
             sideOverride={side}
+            thumbnails={thumbnails}
+            rotated={rotated}
           />
           <p className="mt-1 text-center text-xs text-base-content/60">
             {translate(
@@ -212,25 +226,34 @@ function PrintFlowDialog({
   onSelectPrinter,
   onDownload,
   onDownloadDuplex,
+  onQuantityChange,
   alignButtonRef,
 }: PrintFlowProps & { alignButtonRef: RefObject<HTMLButtonElement | null> }) {
   const [step, setStep] = useState(1)
   const [moreOpen, setMoreOpen] = useState(false)
   const locale = new Intl.NumberFormat().resolvedOptions().locale
+  const [selection, setSelection] = useState<CardSelection>()
+  const galleryRef = useRef<HTMLDivElement>(null)
+  const plusRef = useRef<HTMLButtonElement>(null)
+  const focusPlus = useRef(false)
+  // The readout updates first. The pages follow in a second render.
+  const pageCards = useDeferredValue(cards)
+  const thumbnails = useThumbnails(cards)
   const pages = useMemo(
     () =>
       previewPages({
-        cards,
+        cards: pageCards,
         presetName,
         paperName,
         pieceOrientation,
         mode: printMode,
       }),
-    [cards, paperName, pieceOrientation, presetName, printMode],
+    [pageCards, paperName, pieceOrientation, presetName, printMode],
   )
+  const updating = pageCards !== cards || thumbnails.pending
   const summary = summaries[printMode]
   const illustrations = sideIllustrations(pages, printMode)
-  const cardsToPrint = printableCardCount(cardCount, missingCardCount)
+  const cardsToPrint = printableCopies(cards)
   const pageCountLabel = translate('print.pageCount', {
     count: summary.sheets,
   })
@@ -243,7 +266,61 @@ function PrintFlowDialog({
   })
   const missingWarning = missingCardsWarning(missingCardCount)
 
+  const selectedIndex = cards.findIndex((card) => card.id === selection?.cardId)
+  const selectedCard = step === 3 ? cards[selectedIndex] : undefined
+  const readoutOpen = selectedCard !== undefined
+
+  function selectCard(next: CardSelection, fromKeyboard: boolean) {
+    focusPlus.current = fromKeyboard
+    setSelection({ cardId: next.cardId, side: next.side, copy: next.copy })
+    if (fromKeyboard && readoutOpen) plusRef.current?.focus()
+  }
+
+  function closeReadout() {
+    const gallery = galleryRef.current
+    if (selection) {
+      const target =
+        gallery?.querySelector<SVGGElement>(
+          `[data-slot="${slotKey(selection)}"]`,
+        ) ??
+        gallery?.querySelector<SVGGElement>(
+          `[data-card="${selection.cardId}"]`,
+        )
+      target?.focus({ preventScroll: true })
+    }
+    setSelection(undefined)
+  }
+
+  useEffect(() => {
+    if (focusPlus.current && readoutOpen) {
+      focusPlus.current = false
+      plusRef.current?.focus()
+    }
+  }, [readoutOpen, selection])
+
+  // Escape closes the readout before the dialog.
+  const closeReadoutRef = useRef(closeReadout)
+  useEffect(() => {
+    closeReadoutRef.current = closeReadout
+  })
+  useEffect(() => {
+    if (!readoutOpen) return
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      const target = event.target
+      if (target instanceof HTMLElement && target.matches('[data-copies-input]')) {
+        return
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      closeReadoutRef.current()
+    }
+    window.addEventListener('keydown', handleEscape, true)
+    return () => window.removeEventListener('keydown', handleEscape, true)
+  }, [readoutOpen])
+
   function changeStep(nextStep: number) {
+    setSelection(undefined)
     setStep(nextStep)
     setMoreOpen(false)
   }
@@ -318,6 +395,8 @@ function PrintFlowDialog({
                 pageCountLabel={pageCountLabel}
                 pageCountForCardsLabel={pageCountForCardsLabel}
                 locale={locale}
+                thumbnails={thumbnails.urls}
+                rotated={summary.rotated}
                 largePages
               />
               <PrintSettingsPanel
@@ -357,6 +436,8 @@ function PrintFlowDialog({
                     pageCountLabel={pageCountLabel}
                     pageCountForCardsLabel={pageCountForCardsLabel}
                     locale={locale}
+                    thumbnails={thumbnails.urls}
+                    rotated={summary.rotated}
                     largePages
                   />
                 </div>
@@ -490,53 +571,77 @@ function PrintFlowDialog({
           )}
 
           {step === 3 && (
-            <div className="print-flow-step-3 flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-5">
-              <p className="mb-3 shrink-0 text-lg">
-                <strong className="mr-2 text-4xl text-[#b9acff]">
-                  {formatNumber(summary.sheets, locale)}
-                </strong>
-                {pageCountForCardsLabel}
-              </p>
-              <div
-                className="min-h-0 flex-1 overflow-y-auto"
-                aria-label={translate('print.pages.area')}
-              >
-                {pages.length > 0 ? (
-                  <ol className="grid grid-cols-7 gap-x-2 gap-y-3 sm:grid-cols-8 md:grid-cols-10">
-                    {pages.map((page) => (
-                      <li
-                        className="min-w-0 text-center text-xs text-base-content/70"
-                        key={page.pageNumber}
-                      >
-                        <PageDrawing
-                          page={page}
-                          paper={paper}
-                          cards={cards}
-                        />
-                        <span className="mt-1 block">
-                          {formatNumber(page.pageNumber, locale)}
+            <div className="print-flow-step-3 flex min-h-0 flex-1 flex-col">
+              <div className="shrink-0 px-4 pb-2 sm:px-5">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="m-0 text-sm">
+                    {translate('print.gallery.hint')}
+                  </p>
+                  <span className="h-4 w-4 shrink-0" role="status">
+                    {updating && (
+                      <span className="print-gallery-loader loading loading-spinner loading-xs">
+                        <span className="sr-only">
+                          {translate('print.gallery.loading')}
                         </span>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p>{translate('print.noPages')}</p>
-                )}
-                <div className="flex flex-wrap items-center gap-4 pt-3 text-sm text-base-content/70">
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-3 w-3 rounded-sm bg-[#a7b5ca]" />
-                    {translate('print.legend.fronts')}
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-3 w-3 rounded-sm bg-[#5940b8]" />
-                    {translate('print.legend.backs')}
+                      </span>
+                    )}
                   </span>
                 </div>
+                <p className="m-0 flex flex-wrap items-baseline justify-between gap-x-3 text-sm text-base-content/70">
+                  <span>
+                    <strong className="mr-1.5 text-2xl text-[#b9acff]">
+                      {formatNumber(summary.sheets, locale)}
+                    </strong>
+                    {pageCountForCardsLabel}
+                  </span>
+                  <span data-page-total>
+                    {translate('print.gallery.pageCount', {
+                      count: summary.pages,
+                    })}
+                  </span>
+                </p>
               </div>
+              {pages.length > 0 ? (
+                <PageGallery
+                  pages={pages}
+                  paper={paper}
+                  cards={pageCards}
+                  thumbnails={thumbnails.urls}
+                  paired={printMode !== 'ONE_SIDE_GLUE'}
+                  rotated={summary.rotated}
+                  columnsOnPage={summary.columns}
+                  selection={readoutOpen ? selection : undefined}
+                  containerRef={galleryRef}
+                  onSelect={selectCard}
+                />
+              ) : (
+                <p className="min-h-0 flex-1 px-4 sm:px-5">
+                  {translate('print.noPages')}
+                </p>
+              )}
               {missingWarning && (
-                <p className="mt-2 shrink-0 text-sm text-[#ffd978]" role="alert">
+                <p
+                  className="m-0 shrink-0 px-4 py-1 text-sm text-[#ffd978] sm:px-5"
+                  role="alert"
+                >
                   {missingWarning}
                 </p>
+              )}
+              {selectedCard && selection && (
+                <CopiesReadout
+                  key={selectedCard.id}
+                  card={selectedCard}
+                  number={selectedIndex + 1}
+                  side={selection.side === 'BACK' ? 'back' : 'front'}
+                  cardSize={CARD_PRESETS[presetName]}
+                  thumbnails={thumbnails.urls}
+                  disabled={disabled || isExporting}
+                  plusRef={plusRef}
+                  onChange={(update) =>
+                    onQuantityChange(selectedCard.id, update)
+                  }
+                  onClose={closeReadout}
+                />
               )}
             </div>
           )}
@@ -623,19 +728,25 @@ export default function PrintDialog({
         title={translate('calibration.dialog.title')}
         closeButtonLabel={translate('calibration.dialog.close')}
         fullScreenOnPhone
-        footer={
-          <div className="flex justify-end">
-            <button
-              className="btn btn-outline min-h-11"
-              type="button"
-              onClick={closeCalibration}
-            >
-              {translate('calibration.dialog.close')}
-            </button>
-          </div>
-        }
+        panelClassName="min-[700px]:!max-w-xl min-[700px]:h-[min(90vh,46rem)]"
+        bodyClassName="flex flex-col !p-0"
       >
-        {calibrationPanel && <CalibrationPanel {...calibrationPanel} />}
+        {calibrationPanel && printerState && (
+          <CalibrationWizard
+            paper={flowProps.paper}
+            cardSize={CARD_PRESETS[flowProps.presetName]}
+            printerProfiles={printerState.printerProfiles}
+            activeProfile={printerState.activeProfile}
+            disabled={disabled}
+            isExporting={isExporting}
+            exportError={flowProps.exportError}
+            storageWarning={printerState.calibrationStorageWarning}
+            onDownloadSheet={onDownloadCalibrationSheet}
+            onSave={printerState.saveCalibratedPrinter}
+            onClose={closeCalibration}
+            moreOptions={<CalibrationPanel {...calibrationPanel} />}
+          />
+        )}
       </Dialog>
     </>
   )

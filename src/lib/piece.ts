@@ -18,6 +18,23 @@ export function hasBackground(card: BackgroundFields, side: CardSide): boolean {
   return (side === 'front' ? card.frontBackground : card.backBackground).enabled
 }
 
+type FrontFields = Pick<
+  Card,
+  'frontSrc' | 'frontProcessedSrc' | 'frontCrop' | 'frontBackground'
+>
+
+/**
+ * A card prints when its front picture is processed and cropped, or when the
+ * front is only a background color. A front picture that is still processing
+ * or that failed blocks printing, so a color never replaces it silently.
+ */
+export function hasPrintableFront(card: FrontFields): boolean {
+  if (card.frontSrc || card.frontProcessedSrc) {
+    return Boolean(card.frontProcessedSrc && card.frontCrop)
+  }
+  return card.frontBackground.enabled
+}
+
 export function withBackgroundEnabled(
   background: CardBackground,
   enabled: boolean,

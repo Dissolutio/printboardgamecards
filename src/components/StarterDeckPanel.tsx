@@ -399,9 +399,6 @@ export default function StarterDeckPanel({
                   areaHeight={cropArea.height}
                   bleedMode="COLOR"
                   bleed={DEFAULT_BLEED}
-                  compact
-                  singleColumn
-                  showHeading={false}
                   seedMissingCrop
                   background={draftCard.backBackground}
                   error={cropError}

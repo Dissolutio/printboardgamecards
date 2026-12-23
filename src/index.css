@@ -93,14 +93,144 @@ a:hover {
   border-color: var(--border-color);
 }
 
+.card-editor-dialog > footer {
+  padding: 6px 12px;
+}
+
 .card-editor-dialog-body {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  padding: 0 16px 8px;
 }
 
-.card-editor-more-sheet {
-  overscroll-behavior: contain;
+.card-editor-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card-editor-picture {
+  flex: 1 1 0;
+  min-height: 220px;
+}
+
+.card-editor-empty {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+}
+
+.cropper-workspace ~ .edit-pulse {
+  border-radius: 12px;
+}
+
+/* Outside the editor the empty face has no fixed area. */
+.grid-cols-1 > div > .card-editor-empty {
+  position: static;
+  container-type: normal;
+}
+
+.crop-toolset {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: toolset-open 160ms ease-out;
+}
+
+/* One height for every toolset, so that the picture does not jump. */
+.card-editor-layout .crop-toolset {
+  height: 172px;
+  gap: 4px;
+  overflow-y: auto;
+}
+
+@keyframes toolset-open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* A border that draws attention to an edit and to the Undo button. */
+.edit-pulse {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border: 4px solid #8f7bff;
+  border-radius: 8px;
+  box-shadow: 0 0 14px 2px #8f7bff;
+  opacity: 0;
+  pointer-events: none;
+  animation: edit-pulse 900ms ease-out;
+}
+
+@keyframes edit-pulse {
+  12%,
+  55% {
+    opacity: 1;
+  }
+}
+
+@keyframes edit-highlight {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crop-toolset {
+    animation: none;
+  }
+
+  .edit-pulse {
+    box-shadow: none;
+    animation: edit-highlight 700ms steps(1, end);
+  }
+}
+
+/* Folder tabs: the selected tab joins the area below it. */
+.card-tabs {
+  display: flex;
+  gap: 4px;
+  background: linear-gradient(#2c3547, #2c3547) bottom / 100% 1px no-repeat;
+}
+
+.card-tab {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 8px;
+  color: #a3adc2;
+  cursor: pointer;
+}
+
+.card-tab::before {
+  content: '';
+  position: absolute;
+  inset: 12px 0 1px;
+  z-index: -1;
+  border-radius: 8px 8px 0 0;
+  background: #0b0e14;
+}
+
+.card-tab[aria-selected='true'] {
+  color: #e8ecf4;
+  font-weight: 600;
+}
+
+.card-tab[aria-selected='true']::before {
+  inset: 8px 0 0;
+  border: 1px solid #2c3547;
+  border-bottom: 0;
+  background: #181e29;
 }
 
 .card-editor-zoom-slider {
@@ -109,6 +239,7 @@ a:hover {
   padding: 0;
   appearance: none;
   background: transparent !important;
+  touch-action: none;
 }
 
 .card-editor-zoom-slider::-webkit-slider-runnable-track {
@@ -156,45 +287,34 @@ a:hover {
 @media (max-width: 699px) {
   .card-editor-dialog {
     max-width: none;
-    height: calc(100dvh - 16px) !important;
-    max-height: calc(100dvh - 16px) !important;
-    margin-block: 8px;
+    height: calc(100dvh - 8px) !important;
+    max-height: calc(100dvh - 8px) !important;
+    margin-block: 4px;
   }
 
   .card-editor-dialog-body {
-    padding: 0 16px 8px;
+    padding: 0 12px 4px;
+  }
+}
+
+@media (min-width: 700px) {
+  .card-editor-dialog {
+    height: min(760px, 90vh);
   }
 
-  .back-use-panel {
-    gap: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
+  .card-editor-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 16px;
   }
 
-  .back-use-button {
-    border-color: var(--border-color);
-    background: transparent;
-    color: var(--text-color);
+  .card-editor-tools {
+    overflow-y: auto;
   }
 
-  .back-use-hint {
-    display: none;
-  }
-
-  .card-editor-dialog .cropper-workspace {
-    height: min(46vh, 400px) !important;
-    max-height: 46vh !important;
-  }
-
-  .card-editor-dialog .cropper-workspace-with-extra-controls {
-    height: min(42vh, 360px) !important;
-    max-height: 42vh !important;
-  }
-
-  .card-editor-dialog .cropper-workspace-back {
-    height: min(40vh, 340px) !important;
-    max-height: 40vh !important;
+  .card-editor-layout .crop-toolset {
+    height: auto;
   }
 }
 
@@ -529,5 +649,53 @@ a:hover {
 
   .starter-image-flow {
     padding-bottom: 12px;
+  }
+}
+.page-card {
+  cursor: pointer;
+  outline: none;
+}
+
+.page-card-focus {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.page-card:focus-visible .page-card-focus {
+  opacity: 1;
+}
+
+.page-card-pop {
+  animation: page-card-pop 280ms ease-out both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes page-card-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+/* The loader stays hidden for short work. */
+.print-gallery-loader {
+  animation: print-gallery-loader 1ms linear 150ms both;
+}
+
+@keyframes print-gallery-loader {
+  from {
+    opacity: 0;
+  }
+}
+
+.page-gallery {
+  overflow-anchor: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-card-pop {
+    animation: none;
   }
 }

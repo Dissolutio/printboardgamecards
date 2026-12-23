@@ -13,6 +13,7 @@ import CalibrationDoc from './pdf/CalibrationDoc.tsx'
 import { useCards } from './hooks/useCards.ts'
 import { prepareSideCrop, useProjectIo } from './hooks/useProjectIo.tsx'
 import { usePrinterProfiles } from './hooks/usePrinterProfiles.ts'
+import { recordPrintedSheet } from './lib/calibrationWizard.ts'
 import { usePrintMode } from './hooks/usePrintMode.ts'
 import {
   useSettings,
@@ -41,6 +42,7 @@ import {
   layoutPrintAndGlue,
 } from './lib/layout.ts'
 import { totalCopies } from './lib/deck.ts'
+import { hasPrintableFront } from './lib/piece.ts'
 import {
   summarizeAllModes,
   summarizePrint,
@@ -177,7 +179,6 @@ function App() {
     beginCardOperation,
     isCurrentCardOperation,
     handleAddCard,
-    handleDeleteCard,
   } = cardState
   function updateSettings(next: Partial<HistorySettings>) {
     const updated = cardState.commitSettings(next)
@@ -365,9 +366,8 @@ function App() {
   })
   const cardCount = cards.length
   const cardCopyCount = totalCopies(cards)
-  const missingFrontCount = cards.filter(
-    (card) => !card.frontProcessedSrc || !card.frontCrop,
-  ).length
+  const missingFrontCount = cards.filter((card) => !hasPrintableFront(card))
+    .length
   async function handlePresetChange(nextPreset: PresetName) {
     if (
       nextPreset === presetName ||
@@ -642,6 +642,7 @@ function App() {
         calibrationSheet,
         `printboard-calibration-${nextPaperName.toLowerCase()}.pdf`,
       )
+      recordPrintedSheet({ profile: activeProfile, paper, card: cardSize })
     } catch {
       setAdjustPdfSheetError(translate('adjustPdf.calibration.error'))
     } finally {
@@ -698,7 +699,6 @@ function App() {
         initialSide={initialEditorSide}
         onSelect={selectCard}
         onBleedModeChange={handleBleedModeChange}
-        onDelete={handleDeleteCard}
       />
 
       <input
@@ -755,6 +755,7 @@ function App() {
         onSelectPrinter={handleSelectPrinter}
         onDownload={handleDownload}
         onDownloadDuplex={handleDownloadDuplex}
+        onQuantityChange={cardState.setQuantity}
       />
 
       <StarterDeckDialog

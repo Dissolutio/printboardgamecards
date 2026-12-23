@@ -25,6 +25,7 @@ import {
   type ExportKind,
   type PrinterProfile,
 } from '../lib/printerProfiles.ts'
+import { recordPrintedSheet } from '../lib/calibrationWizard.ts'
 import { getImageType } from '../lib/imageType.ts'
 import { loadImageSize, renderCrop } from '../lib/renderCrop.ts'
 import { parseProject, serializeProject } from '../lib/project.ts'
@@ -640,7 +641,7 @@ export function useProjectIo(options: UseProjectIoOptions) {
   async function handleDownloadDuplex(kind: ExportKind) {
     if (presetInProgressRef.current || projectOperationInProgressRef.current) return
     if (pageCount === 0) {
-      setExportError('Upload and crop a front image before exporting.')
+      setExportError('Add a front picture or a front color before exporting.')
       return
     }
 
@@ -674,7 +675,7 @@ export function useProjectIo(options: UseProjectIoOptions) {
   async function handleDownload() {
     if (presetInProgressRef.current || projectOperationInProgressRef.current) return
     if (pageCount === 0) {
-      setExportError('Upload and crop a front image before exporting.')
+      setExportError('Add a front picture or a front color before exporting.')
       return
     }
 
@@ -719,6 +720,7 @@ export function useProjectIo(options: UseProjectIoOptions) {
         pdfBlob,
         `printboard-calibration-${paperName.toLowerCase()}.pdf`,
       )
+      recordPrintedSheet({ profile: paperProfile, paper, card: cardSize })
     } catch (error) {
       setExportError(
         error instanceof Error
