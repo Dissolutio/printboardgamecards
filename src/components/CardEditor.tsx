@@ -109,7 +109,7 @@ export default function CardEditor({
   )
 
   return (
-    <div className="h-full">
+    <div className="flex min-h-0 flex-1 flex-col">
       <SideCrop
         key={`${side}-${source ?? 'empty'}`}
         card={card}

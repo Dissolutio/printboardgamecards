@@ -80,6 +80,16 @@ a:hover {
   outline-offset: 2px;
 }
 
+[data-shared-dialog-panel]:has([role="tablist"][aria-label="Card side"]) > header {
+  display: none;
+}
+
+@media (max-width: 699px) {
+  [data-shared-dialog-panel]:has([role="tablist"][aria-label="Card side"]) > div {
+    padding: 8px 16px;
+  }
+}
+
 .starter-panel {
   display: flex;
   min-width: 0;

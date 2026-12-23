@@ -181,7 +181,6 @@ export default function CardEditorDialog({
       open={open}
       onClose={onClose}
       title={title}
-      closeButtonLabel={translate('cardEditor.close')}
       fullScreenOnPhone
       footer={
         <div className="flex items-center gap-2">
@@ -209,7 +208,15 @@ export default function CardEditorDialog({
       }
     >
       <div className="flex min-h-full flex-col gap-3">
-        <div className="flex shrink-0 items-center gap-2 border-b border-[#2c3547] pb-3">
+        <div className="flex shrink-0 items-center gap-2 border-b border-[#2c3547] pb-2">
+          <button
+            className="btn min-h-11 w-11 border border-[#2c3547] bg-transparent p-0 text-2xl"
+            type="button"
+            aria-label={translate('cardEditor.close')}
+            onClick={onClose}
+          >
+            ×
+          </button>
           <button
             className="btn min-h-11 w-11 border border-[#2c3547] bg-[#1f2633] p-0"
             type="button"
@@ -219,6 +226,9 @@ export default function CardEditorDialog({
           >
             ‹
           </button>
+          <span aria-hidden="true" className="flex-1 whitespace-nowrap text-sm text-[#a3adc2]">
+            {title}
+          </span>
           <button
             className="btn min-h-11 w-11 border border-[#2c3547] bg-[#1f2633] p-0"
             type="button"
@@ -228,7 +238,6 @@ export default function CardEditorDialog({
           >
             ›
           </button>
-          <span className="flex-1" />
           <details className="dropdown dropdown-end">
             <summary
               className="btn min-h-11 w-11 list-none border border-[#2c3547] bg-transparent p-0 text-xl"
@@ -260,18 +269,19 @@ export default function CardEditorDialog({
           </details>
         </div>
 
-        <div
-          className="grid shrink-0 grid-cols-2 gap-2"
-          role="tablist"
-          aria-label={translate('cardEditor.tabs.label')}
-        >
+        <div className="flex shrink-0 items-center gap-2">
+          <div
+            className="grid min-w-0 flex-1 shrink-0 grid-cols-2 gap-2"
+            role="tablist"
+            aria-label={translate('cardEditor.tabs.label')}
+          >
           {(['front', 'back'] as const).map((tabSide) => (
             <button
               key={tabSide}
               ref={(element) => {
                 tabRefs.current[tabSide] = element
               }}
-              className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border-b-[3px] px-3 ${
+              className={`flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg border-b-[3px] px-3 ${
                 side === tabSide
                   ? 'border-[#8f7bff] font-semibold text-[#e8ecf4]'
                   : 'border-transparent bg-[#1f2633] text-[#a3adc2]'
@@ -293,10 +303,11 @@ export default function CardEditorDialog({
               </span>
             </button>
           ))}
+          </div>
         </div>
 
         <div
-          className="min-h-0 flex-1"
+          className="flex min-h-0 flex-1"
           role="tabpanel"
           id="card-editor-panel"
           aria-labelledby={`card-editor-tab-${side}`}
