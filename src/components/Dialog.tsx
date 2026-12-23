@@ -1,4 +1,15 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
+import {
+  handleTopmostDialogEscape,
+  keepDialogFocusInside,
+} from './dialogFocus.ts'
 
 type DialogProps = {
   open: boolean
@@ -8,6 +19,8 @@ type DialogProps = {
   footer?: ReactNode
   size?: 'sm' | 'lg'
   fullScreenOnPhone?: boolean
+  bottomSheetOnPhone?: boolean
+  closeButtonLabel?: string
 }
 
 export function Dialog({
@@ -18,6 +31,8 @@ export function Dialog({
   footer,
   size = 'lg',
   fullScreenOnPhone = false,
+  bottomSheetOnPhone = false,
+  closeButtonLabel,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
@@ -39,26 +54,55 @@ export function Dialog({
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
+    const handleDocumentKeyDown = (event: globalThis.KeyboardEvent) => {
+      handleTopmostDialogEscape(
+        event,
+        dialog,
+        document.querySelectorAll<HTMLElement>('[data-shared-dialog-panel]'),
+        onCloseRef.current,
+      )
+    }
+    const handleFocusIn = (event: FocusEvent) => {
+      const topmostDialog = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-shared-dialog-panel]'),
+      ).at(-1)
+      if (topmostDialog === dialog) {
+        keepDialogFocusInside(
+          dialog,
+          event.target instanceof Element ? event.target : null,
+        )
+      }
+    }
+    document.addEventListener('keydown', handleDocumentKeyDown)
+    document.addEventListener('focusin', handleFocusIn)
+
     const firstFocusable = dialog.querySelector<HTMLElement>(
       '[autofocus], button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     )
     ;(firstFocusable ?? dialog).focus()
 
     return () => {
+      document.removeEventListener('keydown', handleDocumentKeyDown)
+      document.removeEventListener('focusin', handleFocusIn)
       document.body.style.overflow = previousOverflow
       previousFocus?.focus()
     }
   }, [open])
 
+  useLayoutEffect(() => {
+    if (!open || !dialogRef.current) return
+    const dialog = dialogRef.current
+    const topmostDialog = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-shared-dialog-panel]'),
+    ).at(-1)
+    if (topmostDialog === dialog) {
+      keepDialogFocusInside(dialog, document.activeElement)
+    }
+  })
+
   if (!open) return null
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      onCloseRef.current()
-      return
-    }
-
     if (event.key !== 'Tab') return
 
     const dialog = dialogRef.current
@@ -87,10 +131,14 @@ export function Dialog({
 
   const phoneClasses = fullScreenOnPhone
     ? 'max-[699px]:items-stretch max-[699px]:p-0'
-    : ''
+    : bottomSheetOnPhone
+      ? 'max-[699px]:items-end max-[699px]:p-0'
+      : ''
   const panelPhoneClasses = fullScreenOnPhone
     ? 'max-[699px]:h-full max-[699px]:max-h-full max-[699px]:max-w-none max-[699px]:rounded-none'
-    : ''
+    : bottomSheetOnPhone
+      ? 'max-[699px]:max-h-[80vh] max-[699px]:rounded-b-none'
+      : ''
   const widthClass = size === 'sm' ? 'max-w-lg' : 'max-w-[73.75rem]'
 
   return (
@@ -103,6 +151,7 @@ export function Dialog({
     >
       <div
         ref={dialogRef}
+        data-shared-dialog-panel
         aria-labelledby={titleId}
         aria-modal="true"
         className={`flex max-h-[90vh] w-full ${widthClass} flex-col overflow-hidden rounded-2xl border shadow-2xl ${panelPhoneClasses}`}
@@ -115,10 +164,20 @@ export function Dialog({
         tabIndex={-1}
         onKeyDown={handleKeyDown}
       >
-        <header className="shrink-0 border-b px-5 py-4" style={{ borderColor: '#2c3547' }}>
+        <header className="flex shrink-0 items-center justify-between border-b px-5 py-3" style={{ borderColor: '#2c3547' }}>
           <h2 id={titleId} className="text-lg font-semibold">
             {title}
           </h2>
+          {closeButtonLabel && (
+            <button
+              aria-label={closeButtonLabel}
+              className="btn btn-ghost h-11 min-h-11 w-11 p-0 text-2xl"
+              type="button"
+              onClick={onClose}
+            >
+              ×
+            </button>
+          )}
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
         {footer !== undefined && (

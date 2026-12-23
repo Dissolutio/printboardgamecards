@@ -2,61 +2,57 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import CardList from './CardList.tsx'
 import type { Card } from '../types.ts'
+import { showAddCardLabel } from '../lib/deckGrid.ts'
 
-const cards: Card[] = [
-  {
-    id: 'card-1',
-    bleedMode: 'IMAGE',
-    frontBackground: { enabled: false, color: '#ffffff' },
-    backBackground: { enabled: false, color: '#ffffff' },
-    bleedColor: '#ffffff',
-    quantity: 1,
-  },
-]
+const card: Card = {
+  id: 'card-1',
+  bleedMode: 'IMAGE',
+  frontBackground: { enabled: false, color: '#ffffff' },
+  backBackground: { enabled: false, color: '#ffffff' },
+  bleedColor: '#ffffff',
+  quantity: 2,
+}
 
-describe('CardList', () => {
-  it('renders selectable cards and keeps duplicate and delete actions available', () => {
-    const markup = renderToStaticMarkup(
-      <CardList
-        cards={cards}
-        selectedId="card-1"
-        cardSize={{ width: 180, height: 252 }}
-        disabled={false}
-        onAdd={() => {}}
-        onSelect={() => {}}
-        onQuantityStep={() => {}}
-        onDuplicate={() => {}}
-        onDelete={() => {}}
-        onChangeEveryBack={() => {}}
-      />,
-    )
-
-    expect(markup).toContain('aria-pressed="true"')
-    expect(markup).toContain('>Card 1</span>')
-    expect(markup).toContain('>Duplicate</button>')
-    expect(markup).toContain('>Delete</button>')
+describe('CardList deck grid', () => {
+  it('shows the add label only when the tile can fit it', () => {
+    expect(showAddCardLabel(46)).toBe(false)
+    expect(showAddCardLabel(72)).toBe(true)
   })
 
-  it('renders the selected card without opening an editor dialog', () => {
+  it('renders fixed-width side tiles and a separate add tile', () => {
     const markup = renderToStaticMarkup(
       <CardList
-        cards={[...cards, { ...cards[0]!, id: 'card-2' }]}
-        selectedId="card-2"
+        cards={[card]}
         cardSize={{ width: 180, height: 252 }}
+        side="front"
         disabled={false}
         onAdd={() => {}}
         onSelect={() => {}}
-        onQuantityStep={() => {}}
-        onDuplicate={() => {}}
-        onDelete={() => {}}
-        onChangeEveryBack={() => {}}
+        onStartStarterDeck={() => {}}
       />,
     )
 
-    expect(markup).toContain('>Card 1</span>')
-    expect(markup).toContain('>Card 2</span>')
-    expect(markup).toContain('aria-pressed="false"')
-    expect(markup).toContain('aria-pressed="true"')
-    expect(markup).not.toContain('role="dialog"')
+    expect(markup).toContain('aria-label="Card 1, front, empty"')
+    expect(markup).toContain('aria-label="2 copies"')
+    expect(markup).toContain('grid-template-columns:repeat(')
+    expect(markup).toMatch(/style="width:\d+px;height:\d+(?:\.\d+)?px"/)
+    expect(markup).toContain('Or start with a 52-card deck')
+  })
+
+  it('does not show the starter prompt for a card that has an image', () => {
+    const markup = renderToStaticMarkup(
+      <CardList
+        cards={[{ ...card, frontSrc: '/front.png' }]}
+        cardSize={{ width: 180, height: 252 }}
+        side="front"
+        disabled={false}
+        onAdd={() => {}}
+        onSelect={() => {}}
+        onStartStarterDeck={() => {}}
+      />,
+    )
+
+    expect(markup).toContain('Card 1, front, has a picture')
+    expect(markup).not.toContain('Or start with a 52-card deck')
   })
 })

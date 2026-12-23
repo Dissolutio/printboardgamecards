@@ -17,6 +17,7 @@ type ExportPanelProps = {
   isSavingProject: boolean
   isLoadingProject: boolean
   exportError?: string
+  includeProjectActions?: boolean
   projectFileInput: RefObject<HTMLInputElement | null>
   onDownload: () => void
   onDownloadDuplex: (kind: ExportKind) => void
@@ -35,6 +36,7 @@ export default function ExportPanel({
   isSavingProject,
   isLoadingProject,
   exportError,
+  includeProjectActions = true,
   projectFileInput,
   onDownload,
   onDownloadDuplex,
@@ -90,30 +92,32 @@ export default function ExportPanel({
             )}
           </>
         )}
-        <button
+        {includeProjectActions && <button
           className="btn btn-outline"
           type="button"
           disabled={disabled}
           onClick={onSaveProject}
         >
           {isSavingProject ? 'Saving…' : 'Save project'}
-        </button>
-        <button
+        </button>}
+        {includeProjectActions && <button
           className="btn btn-outline"
           type="button"
           disabled={disabled}
           onClick={() => projectFileInput.current?.click()}
         >
           {isLoadingProject ? 'Loading...' : 'Load project'}
-        </button>
-        <input
-          ref={projectFileInput}
-          className="hidden"
-          type="file"
-          accept=".json,application/json"
-          disabled={disabled}
-          onChange={onLoadProject}
-        />
+        </button>}
+        {includeProjectActions && (
+          <input
+            ref={projectFileInput}
+            className="hidden"
+            type="file"
+            accept=".json,application/json"
+            disabled={disabled}
+            onChange={onLoadProject}
+          />
+        )}
       </div>
       {exportMode === 'DUPLEX' && (
         <p className="w-full text-sm text-base-content/70">

@@ -1,18 +1,15 @@
 import { formatNumber } from '../i18n/numbers.ts'
 import { printSummaryLabels } from '../lib/printSummaryLabels.ts'
 import type { ModeSummary, PrintMode } from '../lib/printSummary.ts'
-import {
-  CARD_PRESETS,
-  PAPER,
-  type PieceOrientation,
-} from '../lib/geometry.ts'
+import type { PieceOrientation } from '../lib/geometry.ts'
+import { createTranslator } from '../i18n/messages.ts'
+import { en } from '../i18n/en.ts'
 
-export type PaperName = keyof typeof PAPER
-export type PresetName = keyof typeof CARD_PRESETS
+export type { PaperName } from '../hooks/useSettings.ts'
+
+const translate = createTranslator(en, 'en')
 
 type PrintSettingsPanelProps = {
-  presetName: PresetName
-  paperName: PaperName
   printMode: PrintMode
   pieceOrientation: PieceOrientation
   summaries: Record<PrintMode, ModeSummary>
@@ -20,36 +17,20 @@ type PrintSettingsPanelProps = {
   cardCount: number
   disabled: boolean
   loadingProject: boolean
-  onPresetChange: (value: string) => void
-  onPaperChange: (value: string) => void
   onPrintModeChange: (value: PrintMode) => void
   onPieceOrientationChange: (value: string) => void
 }
 
 const PRINT_MODES: Array<{
   value: PrintMode
-  label: string
+  labelKey: string
 }> = [
-  { value: 'ONE_SIDE_GLUE', label: 'Print one side, cut, and glue' },
-  { value: 'TWO_SIDES_HAND', label: 'Print two sides, cut by hand' },
-  { value: 'TWO_SIDES_MACHINE', label: 'Print two sides, cut with a machine' },
+  { value: 'ONE_SIDE_GLUE', labelKey: 'deck.print.oneSide' },
+  { value: 'TWO_SIDES_HAND', labelKey: 'deck.print.twoSidesHand' },
+  { value: 'TWO_SIDES_MACHINE', labelKey: 'deck.print.twoSidesMachine' },
 ]
 
-function cardPresetLabel(name: PresetName, locale: string): string {
-  const size = CARD_PRESETS[name]
-  const width = formatNumber((size.width * 25.4) / 72, locale, {
-    maximumFractionDigits: 1,
-  })
-  const height = formatNumber((size.height * 25.4) / 72, locale, {
-    maximumFractionDigits: 1,
-  })
-  const displayName = name.charAt(0) + name.slice(1).toLowerCase()
-  return `${displayName}, ${width} by ${height} mm`
-}
-
 export default function PrintSettingsPanel({
-  presetName,
-  paperName,
   printMode,
   pieceOrientation,
   summaries,
@@ -57,68 +38,34 @@ export default function PrintSettingsPanel({
   cardCount,
   disabled,
   loadingProject,
-  onPresetChange,
-  onPaperChange,
   onPrintModeChange,
   onPieceOrientationChange,
 }: PrintSettingsPanelProps) {
   const locale = new Intl.NumberFormat().resolvedOptions().locale
   const autoOrientation = autoSummary.rotated ? 'Landscape' : 'Portrait'
   const autoCardsPerPage = formatNumber(autoSummary.cardsPerPage, locale)
-  const autoLabel = `Auto (${autoOrientation}, ${autoCardsPerPage} cards per page)`
+  const autoLabel = translate('deck.print.orientation.autoLabel', {
+    orientation: autoOrientation,
+    count: autoCardsPerPage,
+  })
 
   return (
     <section className="space-y-4 rounded-[14px] border border-base-300 bg-base-100 p-5">
-      <h2 className="m-0 text-lg font-semibold">Print settings</h2>
-      <label className="form-control">
-        <span className="label-text mb-1">Paper size</span>
-        <select
-          className="select select-bordered min-h-11 w-full"
-          value={paperName}
-          disabled={disabled}
-          onChange={(event) => onPaperChange(event.currentTarget.value)}
-        >
-          {(['LETTER', 'A4'] as const).map((paper) => (
-            <option key={paper} value={paper}>
-              {paper === 'LETTER' ? 'Letter' : 'A4'}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label className="form-control">
-        <span className="label-text mb-1">Card size</span>
-        <select
-          className="select select-bordered min-h-11 w-full"
-          value={presetName}
-          disabled={disabled}
-          onChange={(event) => onPresetChange(event.currentTarget.value)}
-        >
-          {Object.keys(CARD_PRESETS).map((name) => {
-            const preset = name as PresetName
-            return (
-              <option key={name} value={name}>
-                {cardPresetLabel(preset, locale)}
-              </option>
-            )
-          })}
-        </select>
-      </label>
-
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="mb-1 text-sm text-base-content/70">
-          How will you print?
+          {translate('deck.print.cutChoice')}
         </legend>
-        {PRINT_MODES.map(({ value, label }) => {
-          const modeLine = printSummaryLabels(
-            summaries[value],
-            cardCount,
-            locale,
-          ).modeLine
+        {PRINT_MODES.map(({ value, labelKey }) => {
+          const unavailable = value === 'TWO_SIDES_MACHINE'
+          const modeLine = unavailable
+            ? translate('deck.print.comingLater')
+            : printSummaryLabels(summaries[value], cardCount, locale).modeLine
           return (
             <label
               key={value}
-              className={`flex min-h-11 cursor-pointer items-start gap-2.5 rounded-[10px] border p-2.5 ${
+              className={`flex min-h-11 items-start gap-2.5 rounded-[10px] border p-2.5 ${
+                unavailable ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+              } ${
                 printMode === value
                   ? 'border-2 border-secondary bg-neutral'
                   : 'border-base-300'
@@ -130,11 +77,11 @@ export default function PrintSettingsPanel({
                 name="print-mode"
                 value={value}
                 checked={printMode === value}
-                disabled={disabled}
+                disabled={disabled || unavailable}
                 onChange={() => onPrintModeChange(value)}
               />
               <span className="min-w-0 text-sm">
-                <span className="block">{label}</span>
+                <span className="block">{translate(labelKey)}</span>
                 <span className="block text-xs text-base-content/70">
                   {modeLine}
                 </span>
@@ -147,11 +94,11 @@ export default function PrintSettingsPanel({
       {printMode === 'ONE_SIDE_GLUE' && (
         <>
           <label className="form-control">
-            <span className="label-text mb-1">Card orientation on the page</span>
+            <span className="label-text mb-1">{translate('deck.print.orientation')}</span>
             <select
               className="select select-bordered min-h-11 w-full"
               value={pieceOrientation}
-              disabled={loadingProject}
+              disabled={disabled || loadingProject}
               onChange={(event) => onPieceOrientationChange(event.currentTarget.value)}
             >
               <option value="AUTO">{autoLabel}</option>
@@ -160,7 +107,7 @@ export default function PrintSettingsPanel({
             </select>
           </label>
           <p className="m-0 text-sm text-base-content/70">
-            This setting changes the cards, not the paper.
+            {translate('deck.print.orientationHint')}
           </p>
         </>
       )}
