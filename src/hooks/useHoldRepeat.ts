@@ -1,6 +1,7 @@
 import {
   useEffect,
   useRef,
+  type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
 } from 'react'
@@ -9,8 +10,12 @@ import { repeatDelay } from '../lib/holdRepeat.ts'
 /**
  * Button handlers that act once on press and then repeat faster while held.
  * A keyboard press acts once. Holding a key uses the system key repeat.
+ * `repeated` is false for the first step of a press. Return false to stop.
  */
-export function useHoldRepeat(onStep: () => void, disabled: boolean) {
+export function useHoldRepeat(
+  onStep: (repeated: boolean) => boolean | void,
+  disabled: boolean,
+) {
   const timer = useRef<number | undefined>(undefined)
   const step = useRef(onStep)
 
@@ -33,7 +38,7 @@ export function useHoldRepeat(onStep: () => void, disabled: boolean) {
       stop()
       let repeats = 0
       const run = () => {
-        step.current()
+        if (step.current(repeats > 0) === false) return
         repeats += 1
         timer.current = window.setTimeout(run, repeatDelay(repeats))
       }
@@ -47,7 +52,13 @@ export function useHoldRepeat(onStep: () => void, disabled: boolean) {
       event.preventDefault()
     },
     onClick(event: MouseEvent) {
-      if (event.detail === 0) step.current()
+      if (event.detail === 0) step.current(false)
+    },
+    onKeyDown(event: KeyboardEvent) {
+      // A held Enter key clicks again and again. Count those as repeats.
+      if (event.key !== 'Enter' || !event.repeat) return
+      event.preventDefault()
+      step.current(true)
     },
   }
 }

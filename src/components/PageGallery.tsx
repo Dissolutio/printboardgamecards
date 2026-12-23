@@ -50,8 +50,8 @@ function useNewCopies(slots: GallerySlots) {
     const before = copiesById(state.slots)
     const from = new Map(state.from)
     for (const [cardId, count] of copiesById(slots)) {
-      const previous = before.get(cardId)
-      if (previous !== undefined && count > previous) {
+      const previous = before.get(cardId) ?? 0
+      if (count > previous) {
         from.set(cardId, Math.min(previous, from.get(cardId) ?? previous))
       }
     }
@@ -197,10 +197,15 @@ export default function PageGallery({
       return
     }
     const key = `${slotKey(selection)} ${size.height}`
+    const slot = slots.all.find((item) => slotKey(item) === slotKey(selection))
+    // A card with 0 copies has no slot. Show it again when it comes back.
+    if (!slot) {
+      revealed.current = undefined
+      return
+    }
     if (revealed.current === key) return
     revealed.current = key
-    const slot = slots.all.find((item) => slotKey(item) === slotKey(selection))
-    if (slot) reveal(slot)
+    reveal(slot)
   })
 
   useLayoutEffect(() => {
@@ -257,6 +262,13 @@ export default function PageGallery({
     }
   }
 
+  // A card with 0 copies is on no page. Do not dim the pages for it.
+  const highlighted = slots.all.some(
+    (slot) => slot.cardId === selection?.cardId,
+  )
+    ? selection?.cardId
+    : undefined
+
   function renderPage(pageIndex: number) {
     const page = pages[pageIndex]
     if (!page) return null
@@ -268,7 +280,7 @@ export default function PageGallery({
           cards={cards}
           thumbnails={thumbnails}
           rotated={rotated}
-          selectedCardId={selection?.cardId}
+          selectedCardId={highlighted}
           slot={(indexOnPage) => pageSlot(pageIndex, indexOnPage)}
         />
         <p className="flex h-5 items-center justify-center gap-2 text-xs text-base-content/70">

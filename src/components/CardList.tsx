@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { createTranslator } from '../i18n/messages.ts'
 import { en } from '../i18n/en.ts'
 import { formatNumber } from '../i18n/numbers.ts'
@@ -52,6 +52,7 @@ export default function CardList({
   onLongPress,
 }: CardListProps) {
   const [longPress] = useState(() => createLongPress())
+  const idPrefix = useId()
   const selecting = selection !== undefined
   const gridAreaRef = useRef<HTMLDivElement>(null)
   const [area, setArea] = useState({ width: 358, height: 600 })
@@ -143,6 +144,9 @@ export default function CardList({
                 data-card-tile
                 data-card-id={card.id}
                 aria-label={label}
+                aria-describedby={
+                  card.quantity === 0 ? `${idPrefix}-${card.id}` : undefined
+                }
                 role={selecting ? 'checkbox' : undefined}
                 aria-checked={selecting ? checked : undefined}
                 className={`relative min-w-0 select-none overflow-hidden rounded-[5px] bg-[#1b2130] p-0 text-left [-webkit-touch-callout:none] [&_img]:pointer-events-none ${
@@ -177,7 +181,7 @@ export default function CardList({
                 <span
                   className={`block h-full w-full overflow-hidden rounded-[inherit] transition-transform motion-reduce:transition-none ${
                     checked ? 'scale-[0.92] brightness-75' : ''
-                  }`}
+                  } ${card.quantity === 0 ? 'opacity-50' : ''}`}
                 >
                   {restoring && isWaiting(card, side) ? (
                     <span
@@ -222,6 +226,16 @@ export default function CardList({
                         <path d="m3 8.5 3.2 3L13 4.5" />
                       </svg>
                     )}
+                  </span>
+                )}
+                {card.quantity === 0 && (
+                  <span
+                    id={`${idPrefix}-${card.id}`}
+                    data-not-printing-badge
+                    className="absolute right-1 top-1 rounded-full border border-[#a3adc2] bg-[#10141c] px-1.5 text-xs font-semibold text-[#e8ecf4]"
+                  >
+                    <span aria-hidden="true">{formatNumber(0, locale)}</span>
+                    <span className="sr-only">{translate('deck.tile.notPrinting')}</span>
                   </span>
                 )}
                 {card.quantity > 1 && (

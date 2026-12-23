@@ -12,6 +12,8 @@ type DeckHeaderProps = {
   projectName: string
   cardCount: number
   sheets: number
+  /** Every card that could print is set to 0 copies. */
+  allZero?: boolean
   side: CardSide
   disabled: boolean
   historyDisabled: boolean
@@ -67,6 +69,7 @@ export default function DeckHeader({
   projectName,
   cardCount,
   sheets,
+  allZero = false,
   side,
   disabled,
   historyDisabled,
@@ -179,7 +182,7 @@ export default function DeckHeader({
         aria-label={translate('deck.print.open')}
         className="btn btn-primary hidden min-h-11 shrink-0 px-4 min-[700px]:inline-flex"
         type="button"
-        disabled={sheets === 0 || disabled || printDisabled}
+        disabled={(sheets === 0 && !allZero) || disabled || printDisabled}
         onClick={onOpenPrint}
       >
         <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">

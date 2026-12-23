@@ -3,6 +3,7 @@ import { createTranslator } from '../i18n/messages.ts'
 import { en } from '../i18n/en.ts'
 import { useCardSelection } from '../hooks/useCardSelection.ts'
 import { isBlankDeck } from '../lib/selection.ts'
+import { notPrintingCards } from '../lib/deck.ts'
 import SelectionBar from './SelectionBar.tsx'
 import type { CardSide } from '../types.ts'
 import type { ModeSummary } from '../lib/printSummary.ts'
@@ -93,6 +94,8 @@ export default function DeckScreen({
   const pendingFocus = useRef<FocusTarget>(undefined)
   const longPressedId = useRef<string>(undefined)
   const selectDisabled = disabled || isBlankDeck(cards)
+  // The print dialog must still open, because copies are changed there.
+  const allZero = summary.sheets === 0 && notPrintingCards(cards).length > 0
 
   useEffect(() => {
     const target = pendingFocus.current
@@ -179,6 +182,7 @@ export default function DeckScreen({
         projectName={projectName}
         cardCount={cardCount}
         sheets={summary.sheets}
+        allZero={allZero}
         side={side}
         disabled={disabled}
         printDisabled={restoring}
@@ -248,6 +252,7 @@ export default function DeckScreen({
             summary={summary}
             missingFrontCount={restoring ? 0 : missingFrontCount}
             disabled={disabled || restoring}
+              allZero={allZero}
             onPrint={onOpenPrint}
           />
         </div>
