@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import StartScreen from './components/StartScreen.tsx'
 import AdjustPdfDialog from './components/AdjustPdfDialog.tsx'
 import CalibrationPanel from './components/CalibrationPanel.tsx'
 import CardEditorDialog from './components/CardEditorDialog.tsx'
-import CardList from './components/CardList.tsx'
+import DeckScreen from './components/DeckScreen.tsx'
+import DeckSettingsDialog from './components/DeckSettingsDialog.tsx'
 import { Dialog } from './components/Dialog.tsx'
 import ExportPanel from './components/ExportPanel.tsx'
 import PrintSettingsPanel from './components/PrintSettingsPanel.tsx'
-import PrintPreview from './components/PrintPreview.tsx'
-import SelectedCardEditor from './components/SelectedCardEditor.tsx'
-import SummaryStrip from './components/SummaryStrip.tsx'
+import StarterDeckDialog from './components/StarterDeckDialog.tsx'
 import Toast from './components/Toast.tsx'
 import { useConfirm } from './components/useConfirm.tsx'
 import { pdf } from '@react-pdf/renderer'
@@ -29,7 +27,6 @@ import {
   sideSource,
   withSideCrop,
 } from './lib/cardOps.ts'
-import { chooseScreen, type AppScreen } from './lib/startScreen.ts'
 import {
   calculateGrid,
   calculateTightGrid,
@@ -47,16 +44,13 @@ import {
 } from './lib/layout.ts'
 import { totalCopies } from './lib/deck.ts'
 import {
-  describeLayout,
   summarizeAllModes,
   summarizePrint,
   type PrintMode,
 } from './lib/printSummary.ts'
-import { hasBackground } from './lib/piece.ts'
 import type { BleedMode, CardSide } from './types.ts'
 import { createTranslator } from './i18n/messages.ts'
 import { en } from './i18n/en.ts'
-import { formatNumber } from './i18n/numbers.ts'
 import type { HistorySettings } from './lib/history.ts'
 import {
   AdjustPdfError,
@@ -65,11 +59,7 @@ import {
 } from './lib/adjustDuplexPdf.ts'
 
 const SIDES: CardSide[] = ['front', 'back']
-const PAPER_OPTIONS: (keyof typeof PAPER)[] = ['LETTER', 'A4']
 const translate = createTranslator(en, 'en')
-function isPresetName(value: string): value is PresetName {
-  return Object.prototype.hasOwnProperty.call(CARD_PRESETS, value)
-}
 
 function App() {
   const presetGeneration = useRef(0)
@@ -77,7 +67,6 @@ function App() {
   const projectOperationInProgress = useRef(false)
   const starterDeckOperationInProgress = useRef(false)
   const appliedPreset = useRef<PresetName>('POKER')
-  const projectFileInput = useRef<HTMLInputElement>(null)
   const openProjectFileInput = useRef<HTMLInputElement>(null)
   const {
     presetName,
@@ -92,10 +81,13 @@ function App() {
   const [isChangingPreset, setIsChangingPreset] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const [projectName, setProjectName] = useState('Untitled deck')
-  const [deckMenuOpen, setDeckMenuOpen] = useState(false)
-  const [downloadDialogOpen, setDownloadDialogOpen] = useState(false)
+  const [settingsDialogOpen, setSettingsDialogOpen] = useState(false)
+  const [printDialogOpen, setPrintDialogOpen] = useState(false)
+  const [starterDeckDialogOpen, setStarterDeckDialogOpen] = useState(false)
+  const [howPrintingWorksOpen, setHowPrintingWorksOpen] = useState(false)
   const [calibrationDialogOpen, setCalibrationDialogOpen] = useState(false)
   const [cardEditorOpen, setCardEditorOpen] = useState(false)
+  const [initialEditorSide, setInitialEditorSide] = useState<CardSide>('front')
   const [adjustPdfDialogOpen, setAdjustPdfDialogOpen] = useState(false)
   const [adjustPdfPaperName, setAdjustPdfPaperName] =
     useState<PaperName>(paperName)
@@ -166,22 +158,15 @@ function App() {
   const {
     cards,
     cardsRef,
-    selectedId,
     setSelectedId,
     setErrors,
     replaceCards,
     releaseUnusedUrls,
     beginCardOperation,
     isCurrentCardOperation,
-    handleQuantityStep,
     handleAddCard,
-    handleDuplicateCard,
     handleDeleteCard,
-    handleUseBackForEveryCard,
   } = cardState
-  const [screen, setScreen] = useState<AppScreen>(() => chooseScreen(cards))
-  const currentScreen = chooseScreen(cards) === 'workspace' ? 'workspace' : screen
-
   function updateSettings(next: Partial<HistorySettings>) {
     const updated = cardState.commitSettings(next)
     if (next.presetName !== undefined) setPresetName(updated.presetName)
@@ -193,6 +178,7 @@ function App() {
   }
 
   function handlePrintModeChange(nextMode: PrintMode) {
+    if (nextMode === 'TWO_SIDES_MACHINE') return
     const nextExportMode =
       nextMode === 'ONE_SIDE_GLUE' ? 'PRINT_GLUE' : 'DUPLEX'
     if (nextExportMode !== exportMode) {
@@ -290,7 +276,6 @@ function App() {
     handleRenamePrinter,
     handleDeletePrinter,
   } = printer
-  const selectedCard = cards.find((card) => card.id === selectedId)
   function selectCard(cardId: string) {
     setSelectedId(cardId)
     setErrors({ front: undefined, back: undefined })
@@ -336,11 +321,9 @@ function App() {
     setIsChangingPreset,
     confirm,
     onProjectOpened: () => {
-      setScreen('workspace')
       showUndoToast('undo.toast.projectOpened')
     },
     onStarterDeckCreated: () => {
-      setScreen('workspace')
       showUndoToast('undo.toast.starterDeckCreated')
     },
     pageCount,
@@ -422,19 +405,11 @@ function App() {
     pieceOrientation: 'AUTO',
     mode: 'ONE_SIDE_GLUE',
   })
-  const locale = new Intl.NumberFormat().resolvedOptions().locale
-  const summaryDescription = describeLayout(summaries[printMode], {
-    locale,
-    paperName,
-    translate,
-  })
-  const cardCount = totalCopies(cards)
-  const selectedHasBack = Boolean(
-    selectedCard &&
-      (selectedCard.backSrc ||
-        selectedCard.backProcessedSrc ||
-        hasBackground(selectedCard, 'back')),
-  )
+  const cardCount = cards.length
+  const cardCopyCount = totalCopies(cards)
+  const missingFrontCount = cards.filter(
+    (card) => !card.frontProcessedSrc || !card.frontCrop,
+  ).length
   async function handlePresetChange(nextPreset: PresetName) {
     if (
       nextPreset === presetName ||
@@ -608,19 +583,24 @@ function App() {
   }
 
   async function handleStartNewDeck() {
-    const hasImages = cards.some(
+    const hasDeckData =
+      cards.length > 1 ||
+      cards.some(
       (card) =>
         card.frontSrc ||
         card.backSrc ||
         card.frontProcessedSrc ||
-        card.backProcessedSrc,
-    )
+        card.backProcessedSrc ||
+        card.frontBackground.enabled ||
+        card.backBackground.enabled ||
+        card.quantity !== 1,
+      )
     if (
-      hasImages &&
+      hasDeckData &&
       !(await confirm({
-        title: 'Start a new deck?',
-        message: 'This replaces the cards you have now. You can undo this.',
-        confirmLabel: 'Start new deck',
+        title: translate('deck.new.confirm.title'),
+        message: translate('deck.new.confirm.message'),
+        confirmLabel: translate('deck.new.confirm.button'),
       }))
     ) {
       return
@@ -631,7 +611,7 @@ function App() {
     setSelectedId(nextCard.id)
     setProjectName('Untitled deck')
     setErrors({ front: undefined, back: undefined })
-    setScreen('start')
+    setInitialEditorSide('front')
     showUndoToast('undo.toast.starterDeckCreated')
   }
 
@@ -712,287 +692,40 @@ function App() {
 
   return (
     <>
-      {currentScreen === 'start' ? (
-        <StartScreen
-          cardSize={cardSize}
-          presetName={presetName}
-          paperName={paperName}
-          exportMode={exportMode}
-          pieceOrientation={pieceOrientation}
-          disabled={isProjectControlsDisabled}
-          isLoadingManifest={isLoadingStarterManifest}
-          isProcessing={isCreatingStarterDeck}
-          progress={starterDeckProgress}
-          error={starterDeckError}
-          onCreate={handleCreateStarterDeck}
-          onOpenProject={handleLoadProject}
-          projectFileInput={projectFileInput}
-          onStartWithOneCard={() => setScreen('workspace')}
-          onAdjustPdf={() => setAdjustPdfDialogOpen(true)}
-        />
-      ) : (
-        <main className="min-h-screen overflow-x-clip bg-base-200 text-base-content">
-          <header className="flex flex-wrap items-center gap-3 border-b border-base-300 px-4 py-3 sm:px-8">
-            <div className="flex min-w-0 flex-1 basis-full items-center gap-3 sm:basis-auto">
-              <svg
-                aria-label="Printboard Game Cards"
-                className="h-7 w-7 shrink-0"
-                role="img"
-                viewBox="0 0 32 32"
-              >
-                <rect
-                  x="3"
-                  y="6"
-                  width="16"
-                  height="22"
-                  rx="2"
-                  fill="#2c3547"
-                  stroke="#8f7bff"
-                  strokeWidth="1.5"
-                  transform="rotate(-10 11 17)"
-                />
-                <rect
-                  x="12"
-                  y="4"
-                  width="16"
-                  height="22"
-                  rx="2"
-                  fill="#e8ecf4"
-                  stroke="#8f7bff"
-                  strokeWidth="1.5"
-                  transform="rotate(8 20 15)"
-                />
-              </svg>
-              <label className="sr-only" htmlFor="workspace-project-name">
-                Project name
-              </label>
-              <input
-                id="workspace-project-name"
-                aria-label="Project name"
-                className="input input-ghost h-11 min-w-0 max-w-56 flex-1 px-2 text-base font-semibold"
-                type="text"
-                value={projectName}
-                onChange={(event) => setProjectName(event.currentTarget.value)}
-              />
-            </div>
-            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
-              <button
-                className="btn btn-outline min-h-11 px-3"
-                type="button"
-                disabled={historyBusy || !cardState.canUndo}
-                onClick={cardState.undo}
-              >
-                {translate('undo.button')}
-              </button>
-              <button
-                className="btn btn-outline min-h-11 px-3"
-                type="button"
-                disabled={historyBusy || !cardState.canRedo}
-                onClick={cardState.redo}
-              >
-                {translate('redo.button')}
-              </button>
-              <button
-                className="btn btn-outline min-h-11 px-3"
-                type="button"
-                disabled={isProjectControlsDisabled}
-                onClick={handleSaveProject}
-              >
-                Save project file
-              </button>
-              <div className="relative">
-                <button
-                  aria-expanded={deckMenuOpen}
-                  className="btn btn-outline min-h-11 px-3"
-                  type="button"
-                  disabled={isProjectControlsDisabled}
-                  onClick={() => setDeckMenuOpen((open) => !open)}
-                >
-                  Deck menu
-                </button>
-                {deckMenuOpen && (
-                  <div
-                    className="absolute right-0 top-full z-40 mt-2 flex min-w-52 flex-col rounded-box border border-base-300 bg-base-100 p-2 shadow-xl"
-                    role="menu"
-                  >
-                    <button
-                      className="btn btn-ghost min-h-11 justify-start"
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setDeckMenuOpen(false)
-                        void handleStartNewDeck()
-                      }}
-                    >
-                      New deck
-                    </button>
-                    <button
-                      className="btn btn-ghost min-h-11 justify-start"
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setDeckMenuOpen(false)
-                        openProjectFileInput.current?.click()
-                      }}
-                    >
-                      Open project file
-                    </button>
-                    <button
-                      className="btn btn-ghost min-h-11 justify-start"
-                      type="button"
-                      role="menuitem"
-                      disabled={!selectedHasBack}
-                      onClick={() => {
-                        setDeckMenuOpen(false)
-                        void handleUseBackForEveryCard()
-                      }}
-                    >
-                      Change every back
-                    </button>
-                    <button
-                      className="btn btn-ghost min-h-11 justify-start"
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setDeckMenuOpen(false)
-                        handleAddCard()
-                      }}
-                    >
-                      Add card
-                    </button>
-                  </div>
-                )}
-              </div>
-              <button
-                className="btn btn-primary min-h-11 px-4"
-                type="button"
-                onClick={() => setDownloadDialogOpen(true)}
-              >
-                Download
-              </button>
-            </div>
-          </header>
-
-          <div inert={isProjectControlsDisabled}>
-            <SummaryStrip
-              summaries={summaries}
-              mode={printMode}
-              cardCount={cardCount}
-              layoutDescription={summaryDescription}
-            />
-            <div className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)_360px] items-start gap-6 px-8 py-6 max-[699px]:grid-cols-1 max-[699px]:gap-5 max-[699px]:px-4">
-              <CardList
-                cards={cards}
-                selectedId={selectedId}
-                cardSize={cardSize}
-                disabled={isProjectControlsDisabled}
-                onAdd={handleAddCard}
-                onSelect={(cardId) => {
-                  selectCard(cardId)
-                  setCardEditorOpen(true)
-                }}
-                onQuantityStep={handleQuantityStep}
-                onDuplicate={handleDuplicateCard}
-                onDelete={(cardId) => void handleConfirmedCardDelete(cardId)}
-                onChangeEveryBack={() => void handleUseBackForEveryCard()}
-              />
-
-              <aside className="space-y-4">
-                <PrintSettingsPanel
-                  presetName={presetName}
-                  paperName={paperName}
-                  printMode={printMode}
-                  pieceOrientation={pieceOrientation}
-                  summaries={summaries}
-                  autoSummary={autoSummary}
-                  cardCount={cardCount}
-                  disabled={isProjectControlsDisabled}
-                  loadingProject={isLoadingProject}
-                  onPresetChange={(value) => {
-                    if (isPresetName(value)) void handlePresetChange(value)
-                  }}
-                  onPaperChange={(value) => {
-                    const selectedPaper = PAPER_OPTIONS.find(
-                      (option) => option === value,
-                    )
-                    if (selectedPaper) updateSettings({ paperName: selectedPaper })
-                  }}
-                  onPrintModeChange={handlePrintModeChange}
-                  onPieceOrientationChange={(value) =>
-                    updateSettings({
-                      pieceOrientation:
-                        value === 'UPRIGHT' || value === 'ROTATED' ? value : 'AUTO',
-                    })
-                  }
-                />
-
-                {printMode !== 'ONE_SIDE_GLUE' && (
-                  <section className="space-y-3 rounded-[14px] border border-base-300 bg-base-100 p-5">
-                    <h2 className="m-0 text-lg font-semibold">Two-sided printing</h2>
-                    <p className="m-0 text-sm leading-6 text-base-content/70">
-                      Printer: {activeProfile.name}. Offset X{' '}
-                      {formatNumber(activeProfile.offsetXmm, locale, {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}{' '}
-                      mm, Y{' '}
-                      {formatNumber(activeProfile.offsetYmm, locale, {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}{' '}
-                      mm.
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        className="btn btn-outline min-h-11"
-                        type="button"
-                        disabled={isProjectControlsDisabled}
-                        onClick={() => setCalibrationDialogOpen(true)}
-                      >
-                        Calibrate printer
-                      </button>
-                      <button
-                        className="btn btn-outline min-h-11"
-                        type="button"
-                        disabled={isProjectControlsDisabled}
-                        onClick={() => setCalibrationDialogOpen(true)}
-                      >
-                        Change printer
-                      </button>
-                    </div>
-                  </section>
-                )}
-              </aside>
-            </div>
-
-            <div className="mx-auto max-w-[1440px] space-y-6 px-8 pb-8 max-[699px]:px-4">
-              <SelectedCardEditor card={selectedCard} />
-
-              <div className="scroll-mt-24" id="print-preview">
-                <PrintPreview
-                  cards={cards}
-                  cardSize={cardSize}
-                  disabled={isProjectControlsDisabled}
-                  onQuantityStep={handleQuantityStep}
-                />
-              </div>
-              <footer className="text-center text-xs text-base-content/50">
-                <a
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  href="https://icons8.com/icon/A78RbSB5l7fM/cut"
-                >
-                  Cut
-                </a>{' '}
-                icon by{' '}
-                <a target="_blank" rel="noopener noreferrer" href="https://icons8.com">
-                  Icons8
-                </a>
-              </footer>
-            </div>
-          </div>
-        </main>
-      )}
+      <DeckScreen
+        cards={cards}
+        cardSize={cardSize}
+        projectName={projectName}
+        cardCount={cardCount}
+        summary={summaries[printMode]}
+        missingFrontCount={missingFrontCount}
+        disabled={isProjectControlsDisabled}
+        historyDisabled={historyBusy}
+        canUndo={cardState.canUndo}
+        canRedo={cardState.canRedo}
+        onProjectNameChange={setProjectName}
+        onUndo={cardState.undo}
+        onRedo={cardState.redo}
+        onOpenSettings={() => setSettingsDialogOpen(true)}
+        onOpenPrint={() => setPrintDialogOpen(true)}
+        onNewDeck={() => void handleStartNewDeck()}
+        onStarterDeck={() => setStarterDeckDialogOpen(true)}
+        onOpenProject={() => openProjectFileInput.current?.click()}
+        onSaveProject={handleSaveProject}
+        onAlignPrinter={() => setCalibrationDialogOpen(true)}
+        onAdjustPdf={() => setAdjustPdfDialogOpen(true)}
+        onHelp={() => setHowPrintingWorksOpen(true)}
+        onAddCard={() => {
+          handleAddCard()
+          setInitialEditorSide('front')
+          setCardEditorOpen(true)
+        }}
+        onOpenCard={(cardId, side) => {
+          selectCard(cardId)
+          setInitialEditorSide(side)
+          setCardEditorOpen(true)
+        }}
+      />
 
       <CardEditorDialog
         open={cardEditorOpen}
@@ -1000,6 +733,7 @@ function App() {
         cardState={cardState}
         cardSize={cardSize}
         disabled={isProjectControlsDisabled}
+        initialSide={initialEditorSide}
         onSelect={selectCard}
         onBleedModeChange={handleBleedModeChange}
         onDelete={(cardId) => void handleConfirmedCardDelete(cardId)}
@@ -1014,39 +748,108 @@ function App() {
         onChange={handleLoadProject}
       />
 
+      <DeckSettingsDialog
+        open={settingsDialogOpen}
+        onClose={() => setSettingsDialogOpen(false)}
+        presetName={presetName}
+        paperName={paperName}
+        disabled={isProjectControlsDisabled}
+        onPresetChange={(value) => void handlePresetChange(value)}
+        onPaperChange={(value) => updateSettings({ paperName: value })}
+      />
+
       <Dialog
-        open={downloadDialogOpen}
-        onClose={() => setDownloadDialogOpen(false)}
-        title="Download"
+        open={printDialogOpen}
+        onClose={() => setPrintDialogOpen(false)}
+        title={translate('deck.print.title')}
+        closeButtonLabel={translate('deck.settings.close')}
+        fullScreenOnPhone
         footer={
-          <div className="flex justify-end">
-            <button
-              className="btn btn-outline min-h-11"
-              type="button"
-              onClick={() => setDownloadDialogOpen(false)}
-            >
-              Close
-            </button>
-          </div>
+          <button
+            className="btn btn-outline min-h-11"
+            type="button"
+            onClick={() => setPrintDialogOpen(false)}
+          >
+            {translate('deck.settings.done')}
+          </button>
         }
       >
-        <ExportPanel
-          cards={cards}
-          pageCount={pageCount}
-          exportMode={exportMode}
-          activeProfile={activeProfile}
-          calibratedDownloadNeedsOffsets={calibratedDownloadNeedsOffsets}
-          disabled={isProjectControlsDisabled}
-          isExporting={isExporting}
-          isSavingProject={isSavingProject}
-          isLoadingProject={isLoadingProject}
-          exportError={exportError}
-          projectFileInput={projectFileInput}
-          onDownload={handleDownload}
-          onDownloadDuplex={handleDownloadDuplex}
-          onSaveProject={handleSaveProject}
-          onLoadProject={handleLoadProject}
-        />
+        <div className="space-y-5">
+          <PrintSettingsPanel
+            printMode={printMode}
+            pieceOrientation={pieceOrientation}
+            summaries={summaries}
+            autoSummary={autoSummary}
+            cardCount={cardCopyCount}
+            disabled={isProjectControlsDisabled}
+            loadingProject={isLoadingProject}
+            onPrintModeChange={handlePrintModeChange}
+            onPieceOrientationChange={(value) =>
+              updateSettings({
+                pieceOrientation:
+                  value === 'UPRIGHT' || value === 'ROTATED' ? value : 'AUTO',
+              })
+            }
+          />
+          <ExportPanel
+            cards={cards}
+            pageCount={pageCount}
+            exportMode={exportMode}
+            activeProfile={activeProfile}
+            calibratedDownloadNeedsOffsets={calibratedDownloadNeedsOffsets}
+            disabled={isProjectControlsDisabled}
+            isExporting={isExporting}
+            isSavingProject={isSavingProject}
+            isLoadingProject={isLoadingProject}
+            exportError={exportError}
+            includeProjectActions={false}
+            projectFileInput={openProjectFileInput}
+            onDownload={handleDownload}
+            onDownloadDuplex={handleDownloadDuplex}
+            onSaveProject={handleSaveProject}
+            onLoadProject={handleLoadProject}
+          />
+        </div>
+      </Dialog>
+
+      <StarterDeckDialog
+        open={starterDeckDialogOpen}
+        onClose={() => setStarterDeckDialogOpen(false)}
+        cardSize={cardSize}
+        presetName={presetName}
+        paperName={paperName}
+        exportMode={exportMode}
+        pieceOrientation={pieceOrientation}
+        disabled={isProjectControlsDisabled}
+        isLoadingManifest={isLoadingStarterManifest}
+        isProcessing={isCreatingStarterDeck}
+        progress={starterDeckProgress}
+        error={starterDeckError}
+        onCreate={handleCreateStarterDeck}
+      />
+
+      <Dialog
+        open={howPrintingWorksOpen}
+        onClose={() => setHowPrintingWorksOpen(false)}
+        title={translate('deck.how.title')}
+        closeButtonLabel={translate('deck.settings.close')}
+        size="sm"
+        footer={
+          <button
+            className="btn btn-primary min-h-11"
+            type="button"
+            onClick={() => setHowPrintingWorksOpen(false)}
+          >
+            {translate('deck.settings.done')}
+          </button>
+        }
+      >
+        <div className="space-y-4 text-sm leading-6">
+          <p>{translate('deck.how.intro')}</p>
+          <p>{translate('deck.how.pages')}</p>
+          <p>{translate('deck.how.print')}</p>
+          <p>{translate('deck.how.device')}</p>
+        </div>
       </Dialog>
 
       <Dialog

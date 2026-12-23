@@ -44,6 +44,21 @@ describe('CardFace', () => {
     expect(renderFace('front', true)).toContain('aspect-ratio:198 / 270')
   })
 
+  it('keeps an explicit tile width instead of adding a competing full-width class', () => {
+    const markup = renderToStaticMarkup(
+      <CardFace
+        card={card}
+        side="front"
+        cardSize={{ width: 180, height: 252 }}
+        showBleedRing={false}
+        className="w-[34px]"
+      />,
+    )
+
+    expect(markup).toContain('class="relative overflow-hidden w-[34px]"')
+    expect(markup).not.toContain('relative overflow-hidden w-full w-[34px]')
+  })
+
   it('draws an empty card instead of showing unreadable placeholder text', () => {
     const cardWithoutBack: Card = {
       id: 'empty-back',

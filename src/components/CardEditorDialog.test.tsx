@@ -21,7 +21,12 @@ function makeCard(id: string, backSrc = 'back.png'): Card {
   }
 }
 
-function renderDialog(cards: Card[], selectedId: string, open = true) {
+function renderDialog(
+  cards: Card[],
+  selectedId: string,
+  open = true,
+  initialSide: 'front' | 'back' = 'front',
+) {
   const cardState = {
     cards,
     selectedId,
@@ -44,6 +49,7 @@ function renderDialog(cards: Card[], selectedId: string, open = true) {
       cardState={cardState}
       cardSize={{ width: 180, height: 252 }}
       disabled={false}
+      initialSide={initialSide}
       onSelect={() => {}}
       onBleedModeChange={() => {}}
       onDelete={() => {}}
@@ -69,6 +75,13 @@ describe('CardEditorDialog', () => {
     expect(markup).toContain('>Back</button>')
     expect(markup).not.toContain('This back is used on')
     expect(cards).toEqual(before)
+  })
+
+  it('opens on the side shown by the deck grid', () => {
+    const markup = renderDialog([makeCard('card-1')], 'card-1', true, 'back')
+
+    expect(markup).toContain('aria-labelledby="card-editor-tab-back"')
+    expect(markup).toContain('id="card-editor-tab-back" aria-selected="true"')
   })
 
   it('updates the displayed position when a neighboring card is selected', () => {

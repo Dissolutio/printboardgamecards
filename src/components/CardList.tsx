@@ -1,156 +1,167 @@
-import CardFace from './CardFace.tsx'
-import QuantityStepper from './QuantityStepper.tsx'
-import { totalCopies } from '../lib/deck.ts'
-import { cardCollectionLabel } from '../lib/printSummaryLabels.ts'
+import { useEffect, useRef, useState } from 'react'
+import { createTranslator } from '../i18n/messages.ts'
+import { en } from '../i18n/en.ts'
+import { formatNumber } from '../i18n/numbers.ts'
+import { calculateDeckGrid } from '../lib/deckGrid.ts'
 import { hasBackground } from '../lib/piece.ts'
 import type { Size } from '../lib/geometry.ts'
 import type { Card, CardSide } from '../types.ts'
+import CardFace from './CardFace.tsx'
 
-const SIDES: CardSide[] = ['front', 'back']
-type QuantityDirection = -1 | 1
+const translate = createTranslator(en, 'en')
+const GRID_GAP = 4
 
 type CardListProps = {
   cards: Card[]
-  selectedId: string
   cardSize: Size
+  side: CardSide
   disabled: boolean
   onAdd: () => void
-  onSelect: (cardId: string) => void
-  onQuantityStep: (cardId: string, direction: QuantityDirection) => void
-  onDuplicate: (cardId: string) => void
-  onDelete: (cardId: string) => void
-  onChangeEveryBack: () => void
+  onSelect: (cardId: string, side: CardSide) => void
+  onStartStarterDeck: () => void
+}
+
+function isBlankDeck(cards: Card[]): boolean {
+  return (
+    cards.length === 1 &&
+    !cards[0]?.frontSrc &&
+    !cards[0]?.backSrc &&
+    !hasBackground(cards[0]!, 'front') &&
+    !hasBackground(cards[0]!, 'back')
+  )
 }
 
 export default function CardList({
   cards,
-  selectedId,
   cardSize,
+  side,
   disabled,
   onAdd,
   onSelect,
-  onQuantityStep,
-  onDuplicate,
-  onDelete,
-  onChangeEveryBack,
+  onStartStarterDeck,
 }: CardListProps) {
-  const selectedCard = cards.find((card) => card.id === selectedId)
-  const selectedIndex = cards.findIndex((card) => card.id === selectedId)
+  const gridAreaRef = useRef<HTMLDivElement>(null)
+  const [area, setArea] = useState({ width: 358, height: 600 })
+  const blankDeck = isBlankDeck(cards)
+  const grid = calculateDeckGrid({
+    tileCount: cards.length + 1,
+    width: area.width,
+    height: blankDeck ? Math.max(0, area.height - 116) : area.height,
+    aspectRatio: cardSize.width / cardSize.height,
+    gap: GRID_GAP,
+  })
   const locale = new Intl.NumberFormat().resolvedOptions().locale
-  const countLabel = cardCollectionLabel(cards.length, totalCopies(cards), locale)
-  const selectedHasBack = Boolean(
-    selectedCard &&
-      (selectedCard.backSrc || selectedCard.backProcessedSrc || hasBackground(selectedCard, 'back')),
-  )
+  const tileWidth = `${grid.tileWidth}px`
+  const tileHeight = `${grid.tileHeight}px`
+
+  useEffect(() => {
+    const element = gridAreaRef.current
+    if (!element) return
+
+    const measure = () => {
+      const style = window.getComputedStyle(element)
+      const { width, height } = element.getBoundingClientRect()
+      const measuredWidth =
+        width - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
+      const measuredHeight =
+        height - Number.parseFloat(style.paddingTop) - Number.parseFloat(style.paddingBottom)
+      if (measuredWidth > 0 && measuredHeight > 0) {
+        setArea({ width: measuredWidth, height: measuredHeight })
+      }
+    }
+
+    measure()
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure)
+      return () => window.removeEventListener('resize', measure)
+    }
+
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
   return (
-    <section className="min-w-0">
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <h2 className="m-0 text-xl font-semibold">Cards</h2>
-        <span className="text-sm text-base-content/70">{countLabel}</span>
-        <span className="flex-1" />
+    <section
+      ref={gridAreaRef}
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3"
+      aria-label={translate('deck.grid.label')}
+    >
+      <div
+        className={`grid w-fit self-center ${blankDeck ? 'my-auto' : 'content-start'}`}
+        style={{
+          gridTemplateColumns: `repeat(${grid.columns}, ${tileWidth})`,
+          gap: `${GRID_GAP}px`,
+        }}
+      >
+        {cards.map((card, index) => {
+          const hasImage =
+            side === 'front'
+              ? Boolean(card.frontSrc || card.frontProcessedSrc)
+              : Boolean(card.backSrc || card.backProcessedSrc)
+          const isEmpty = !hasImage && !hasBackground(card, side)
+          const labelKey = isEmpty
+            ? `deck.tile.${side}.empty`
+            : hasBackground(card, side)
+              ? `deck.tile.${side}.color`
+              : `deck.tile.${side}.picture`
+          const label = translate(labelKey, { number: index + 1 })
+
+          return (
+            <button
+              key={card.id}
+              aria-label={label}
+              className="relative min-w-0 overflow-hidden rounded-[5px] border border-[#2c3547] bg-[#1b2130] p-0 text-left"
+              type="button"
+              disabled={disabled}
+              style={{ width: tileWidth, height: tileHeight }}
+              onClick={() => onSelect(card.id, side)}
+            >
+              <CardFace
+                card={card}
+                side={side}
+                cardSize={cardSize}
+                showBleedRing={card.bleedMode === 'COLOR'}
+                className="h-full w-full"
+                alt={label}
+              />
+              {card.quantity > 1 && (
+                <span
+                  aria-label={translate('card.copyCount.output', {
+                    count: card.quantity,
+                  })}
+                  className="absolute right-1 top-1 rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-content"
+                >
+                  {formatNumber(card.quantity, locale)}
+                </span>
+              )}
+            </button>
+          )
+        })}
         <button
-          className="btn btn-outline min-h-11"
-          type="button"
-          disabled={disabled || !selectedHasBack}
-          onClick={onChangeEveryBack}
-        >
-          Change every back
-        </button>
-        <button
-          className="btn btn-outline min-h-11"
+          aria-label={translate('deck.addCard')}
+          className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-[5px] border-2 border-dashed border-[#55617a] bg-transparent p-1 text-center text-sm text-[#a3adc2]"
           type="button"
           disabled={disabled}
+          style={{ width: tileWidth, height: tileHeight }}
           onClick={onAdd}
         >
-          Add card
+          <span aria-hidden="true" className="text-2xl leading-none">+</span>
+          <span>{translate('deck.addCard')}</span>
         </button>
       </div>
-
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-3">
-        {cards.map((card, index) => (
+      {blankDeck && (
+        <div className="mx-auto mt-5 flex flex-col items-center gap-3 text-center">
+          <span className="text-base font-semibold">
+            {translate('deck.empty.prompt')}
+          </span>
           <button
-            key={card.id}
-            className={`relative flex min-w-0 flex-col items-center gap-1.5 rounded-[10px] border-2 bg-base-100 px-1.5 py-2 text-center ${
-              card.id === selectedId ? 'border-secondary' : 'border-base-300'
-            }`}
-            type="button"
-            aria-pressed={card.id === selectedId}
-            disabled={disabled}
-            onClick={() => onSelect(card.id)}
-          >
-            {card.quantity > 1 && (
-              <span
-                aria-label={`${card.quantity} copies`}
-                className="absolute right-1 top-1 rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-content"
-              >
-                {card.quantity}
-              </span>
-            )}
-            <span className="flex items-center gap-[3px]">
-              {SIDES.map((side) => (
-                <CardFace
-                  key={side}
-                  card={card}
-                  side={side}
-                  cardSize={cardSize}
-                  showBleedRing={card.bleedMode === 'COLOR'}
-                  source={side === 'front' ? card.frontProcessedSrc : card.backProcessedSrc}
-                  alt={`Card ${index + 1} ${side} thumbnail`}
-                  className="w-[34px] rounded-[3px] bg-[#f6f4ee]"
-                />
-              ))}
-            </span>
-            <span className="text-xs text-base-content/70">Card {index + 1}</span>
-          </button>
-        ))}
-      </div>
-
-      {selectedCard && !selectedCard.frontSrc && (
-        <p className="mt-3 text-sm text-warning">
-          This card has no front image. It will be skipped during export.
-        </p>
-      )}
-      {selectedCard &&
-        selectedCard.frontSrc &&
-        (!selectedCard.frontProcessedSrc || !selectedCard.frontCrop) && (
-          <p className="mt-3 text-sm text-warning">
-            Front crop required; this card will be skipped during export.
-          </p>
-        )}
-      {selectedCard &&
-        !selectedCard.backSrc &&
-        !hasBackground(selectedCard, 'back') && (
-          <p className="mt-3 text-sm text-warning">
-            This card has no back image and no back background. No back will be printed.
-          </p>
-        )}
-
-      {selectedCard && selectedIndex >= 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-box border border-base-300 bg-base-100 p-3">
-          <span className="font-medium">Card {selectedIndex + 1}</span>
-          <QuantityStepper
-            quantity={selectedCard.quantity}
-            cardLabel={`Card ${selectedIndex + 1}`}
-            disabled={disabled}
-            onStep={(direction) => onQuantityStep(selectedCard.id, direction)}
-          />
-          <span className="flex-1" />
-          <button
-            className="btn btn-outline min-h-11"
+            className="btn btn-outline min-h-11 border-[#55617a] px-4 text-[#b9acff]"
             type="button"
             disabled={disabled}
-            onClick={() => onDuplicate(selectedCard.id)}
+            onClick={onStartStarterDeck}
           >
-            Duplicate
-          </button>
-          <button
-            className="btn btn-outline btn-error min-h-11"
-            type="button"
-            disabled={disabled}
-            onClick={() => onDelete(selectedCard.id)}
-          >
-            Delete
+            {translate('deck.empty.starter')}
           </button>
         </div>
       )}

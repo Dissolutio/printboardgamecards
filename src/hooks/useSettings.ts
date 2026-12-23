@@ -12,7 +12,7 @@ export type ExportMode = 'PRINT_GLUE' | 'DUPLEX'
 export function useSettings() {
   const [presetName, setPresetName] = useState<PresetName>('POKER')
   const [paperName, setPaperName] = useState<PaperName>('LETTER')
-  const [exportMode, setExportMode] = useState<ExportMode>('PRINT_GLUE')
+  const [exportMode, setExportMode] = useState<ExportMode>('DUPLEX')
   const [pieceOrientation, setPieceOrientation] = useState<PieceOrientation>('AUTO')
 
   return {

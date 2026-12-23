@@ -8,6 +8,8 @@ type DialogProps = {
   footer?: ReactNode
   size?: 'sm' | 'lg'
   fullScreenOnPhone?: boolean
+  bottomSheetOnPhone?: boolean
+  closeButtonLabel?: string
 }
 
 export function Dialog({
@@ -18,6 +20,8 @@ export function Dialog({
   footer,
   size = 'lg',
   fullScreenOnPhone = false,
+  bottomSheetOnPhone = false,
+  closeButtonLabel,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
@@ -87,10 +91,14 @@ export function Dialog({
 
   const phoneClasses = fullScreenOnPhone
     ? 'max-[699px]:items-stretch max-[699px]:p-0'
-    : ''
+    : bottomSheetOnPhone
+      ? 'max-[699px]:items-end max-[699px]:p-0'
+      : ''
   const panelPhoneClasses = fullScreenOnPhone
     ? 'max-[699px]:h-full max-[699px]:max-h-full max-[699px]:max-w-none max-[699px]:rounded-none'
-    : ''
+    : bottomSheetOnPhone
+      ? 'max-[699px]:max-h-[80vh] max-[699px]:rounded-b-none'
+      : ''
   const widthClass = size === 'sm' ? 'max-w-lg' : 'max-w-[73.75rem]'
 
   return (
@@ -115,10 +123,20 @@ export function Dialog({
         tabIndex={-1}
         onKeyDown={handleKeyDown}
       >
-        <header className="shrink-0 border-b px-5 py-4" style={{ borderColor: '#2c3547' }}>
+        <header className="flex shrink-0 items-center justify-between border-b px-5 py-3" style={{ borderColor: '#2c3547' }}>
           <h2 id={titleId} className="text-lg font-semibold">
             {title}
           </h2>
+          {closeButtonLabel && (
+            <button
+              aria-label={closeButtonLabel}
+              className="btn btn-ghost h-11 min-h-11 w-11 p-0 text-2xl"
+              type="button"
+              onClick={onClose}
+            >
+              ×
+            </button>
+          )}
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
         {footer !== undefined && (

@@ -49,6 +49,7 @@ type CardEditorDialogProps = {
   cardState: ReturnType<typeof useCards>
   cardSize: Size
   disabled: boolean
+  initialSide: CardSide
   onSelect: (cardId: string) => void
   onBleedModeChange: (cardId: string, mode: BleedMode) => void
   onDelete: (cardId: string) => void
@@ -60,6 +61,7 @@ export default function CardEditorDialog({
   cardState,
   cardSize,
   disabled,
+  initialSide,
   onSelect,
   onBleedModeChange,
   onDelete,
@@ -80,10 +82,10 @@ export default function CardEditorDialog({
   } = cardState
   const [tabState, setTabState] = useState<{ open: boolean; side: CardSide }>({
     open,
-    side: 'front',
+    side: initialSide,
   })
   if (tabState.open !== open) {
-    setTabState({ open, side: open ? 'front' : tabState.side })
+    setTabState({ open, side: open ? initialSide : tabState.side })
   }
   const side = tabState.side
   const tabRefs = useRef<Record<CardSide, HTMLButtonElement | null>>({

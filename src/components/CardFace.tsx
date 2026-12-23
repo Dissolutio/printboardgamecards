@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { DEFAULT_BLEED, type Size } from '../lib/geometry.ts'
-import { backgroundFor, hasBackground } from '../lib/piece.ts'
+import { hasBackground, pieceFills } from '../lib/piece.ts'
 import { accessibleFaceName, emptyFaceLabel } from '../lib/faceLabel.ts'
 import type { Card, CardSide } from '../types.ts'
 import EmptyFace from './EmptyFace.tsx'
@@ -33,7 +33,11 @@ export default function CardFace({
   const imageSource =
     source ?? (side === 'front' ? card.frontProcessedSrc : card.backProcessedSrc)
   const sourceImage = side === 'front' ? card.frontSrc : card.backSrc
-  const backgroundColor = backgroundFor(card, side)
+  const fills = pieceFills(card, side)
+  const backgroundColor =
+    fills.find((fill) => fill.rect === 'trim')?.color ??
+    fills[0]?.color ??
+    '#ffffff'
   const hasImage = Boolean(imageSource || sourceImage)
   const hasSideBackground = hasBackground(card, side)
   const isEmpty = !hasImage && !hasSideBackground && !placeholder
