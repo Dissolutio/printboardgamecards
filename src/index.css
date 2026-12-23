@@ -227,7 +227,17 @@ a:hover {
 }
 
 .new-deck-dialog-body:has(.starter-panel.is-cropping) {
+  overflow: hidden;
+}
+
+.starter-panel.is-cropping .starter-controls {
+  flex: 1;
   overflow-y: auto;
+}
+
+.starter-panel.is-cropping .starter-image-flow {
+  min-height: 0;
+  flex: 1;
 }
 
 .starter-panel {

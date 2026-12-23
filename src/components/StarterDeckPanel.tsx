@@ -247,26 +247,28 @@ export default function StarterDeckPanel({
           event.currentTarget.value = ''
         }}
       />
-      <div className="starter-preview" role="group" aria-label={translate('starterDeck.preview.label')}>
-        <CardFace
-          card={previewCard}
-          side="front"
-          cardSize={cardSize}
-          showBleedRing
-          aspectIncludesBleed={false}
-          source={previewCard.frontSrc}
-          alt={translate('starterDeck.preview.front')}
-        />
-        <CardFace
-          card={previewCard}
-          side="back"
-          cardSize={cardSize}
-          showBleedRing
-          aspectIncludesBleed={false}
-          source={backPreview}
-          alt={translate('starterDeck.preview.back')}
-        />
-      </div>
+      {backType === 'design' && (
+        <div className="starter-preview" role="group" aria-label={translate('starterDeck.preview.label')}>
+          <CardFace
+            card={previewCard}
+            side="front"
+            cardSize={cardSize}
+            showBleedRing
+            aspectIncludesBleed={false}
+            source={previewCard.frontSrc}
+            alt={translate('starterDeck.preview.front')}
+          />
+          <CardFace
+            card={previewCard}
+            side="back"
+            cardSize={cardSize}
+            showBleedRing
+            aspectIncludesBleed={false}
+            source={backPreview}
+            alt={translate('starterDeck.preview.back')}
+          />
+        </div>
+      )}
 
       <div className="starter-controls">
         {backType === 'design' ? (
@@ -298,10 +300,7 @@ export default function StarterDeckPanel({
                 type="button"
                 aria-pressed={false}
                 disabled={busy}
-                onClick={() => {
-                  setBackType('image')
-                  imageInputRef.current?.click()
-                }}
+                onClick={() => imageInputRef.current?.click()}
               >
                 <span className="image-tile-icon" aria-hidden="true">+</span>
                 {translate('starterDeck.back.myPicture')}
@@ -400,6 +399,9 @@ export default function StarterDeckPanel({
                   areaHeight={cropArea.height}
                   bleedMode="COLOR"
                   bleed={DEFAULT_BLEED}
+                  compact
+                  singleColumn
+                  showHeading={false}
                   seedMissingCrop
                   background={draftCard.backBackground}
                   error={cropError}

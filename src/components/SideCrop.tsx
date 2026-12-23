@@ -68,6 +68,7 @@ export type SideCropProps = {
   showImageActions?: boolean
   showHeading?: boolean
   compact?: boolean
+  singleColumn?: boolean
   seedMissingCrop?: boolean
   extraControls?: ReactNode
   advancedControls?: ReactNode
@@ -114,6 +115,7 @@ export function SideCrop({
   showImageActions = true,
   showHeading = true,
   compact = false,
+  singleColumn = false,
   seedMissingCrop = false,
   extraControls,
   advancedControls,
@@ -465,7 +467,9 @@ export function SideCrop({
       <div
         className={`grid min-w-0 gap-3 ${
           compact
-            ? 'min-[700px]:grid-cols-[minmax(0,1fr)_minmax(220px,280px)]'
+            ? singleColumn
+              ? 'grid-cols-1'
+              : 'min-[700px]:grid-cols-[minmax(0,1fr)_minmax(220px,280px)]'
             : 'lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]'
         } ${
           compact ? 'min-h-0 flex-1' : ''

@@ -223,7 +223,7 @@ export const en: Catalog = {
   'starterDeck.back.stripes': 'Stripes',
   'starterDeck.back.dots': 'Dots',
   'starterDeck.back.myPicture': 'My picture',
-  'starterDeck.back.toChoices': 'Back to back choices',
+  'starterDeck.back.toChoices': 'Choose a design instead',
   'starterDeck.colors.title': 'Colors',
   'starterDeck.colors.use': 'Use {colors} colors.',
   'starterDeck.colors.navy_gold': 'Navy and gold',
