@@ -640,7 +640,7 @@ export function useProjectIo(options: UseProjectIoOptions) {
   async function handleDownloadDuplex(kind: ExportKind) {
     if (presetInProgressRef.current || projectOperationInProgressRef.current) return
     if (pageCount === 0) {
-      setExportError('Upload and crop a front image before exporting.')
+      setExportError('Add a front picture or a front color before exporting.')
       return
     }
 
@@ -674,7 +674,7 @@ export function useProjectIo(options: UseProjectIoOptions) {
   async function handleDownload() {
     if (presetInProgressRef.current || projectOperationInProgressRef.current) return
     if (pageCount === 0) {
-      setExportError('Upload and crop a front image before exporting.')
+      setExportError('Add a front picture or a front color before exporting.')
       return
     }
 

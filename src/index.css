@@ -531,3 +531,51 @@ a:hover {
     padding-bottom: 12px;
   }
 }
+.page-card {
+  cursor: pointer;
+  outline: none;
+}
+
+.page-card-focus {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.page-card:focus-visible .page-card-focus {
+  opacity: 1;
+}
+
+.page-card-pop {
+  animation: page-card-pop 280ms ease-out both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes page-card-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+/* The loader stays hidden for short work. */
+.print-gallery-loader {
+  animation: print-gallery-loader 1ms linear 150ms both;
+}
+
+@keyframes print-gallery-loader {
+  from {
+    opacity: 0;
+  }
+}
+
+.page-gallery {
+  overflow-anchor: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-card-pop {
+    animation: none;
+  }
+}

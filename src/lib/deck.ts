@@ -27,6 +27,12 @@ export function stepQuantity(quantity: number, direction: -1 | 1): number {
   return Math.max(1, quantity + direction)
 }
 
+export const MAX_COPIES = 999
+
+export function clampQuantity(quantity: number): number {
+  return Math.min(MAX_COPIES, Math.max(1, Math.round(quantity)))
+}
+
 export function quantityLabel(quantity: number): string {
   return `${quantity} ${quantity === 1 ? 'copy' : 'copies'}`
 }

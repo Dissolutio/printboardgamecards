@@ -67,17 +67,17 @@ describe('PageDrawing', () => {
     expect(markup).not.toContain('<image')
   })
 
-  it('can show real card images when requested', () => {
+  it('shows the thumbnail of each card when it is ready', () => {
     const markup = renderToStaticMarkup(
       <PageDrawing
         page={page}
         paper={{ width: 100, height: 120 }}
         cards={cards}
-        showCardImages
+        thumbnails={new Map([['/front.png', '/front-small.png'], ['/back.png', '/back-small.png']])}
       />,
     )
 
-    expect(markup).toContain('href="/front.png"')
-    expect(markup).toContain('href="/back.png"')
+    expect(markup).toContain('href="/front-small.png"')
+    expect(markup).toContain('href="/back-small.png"')
   })
 })

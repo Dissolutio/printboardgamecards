@@ -41,6 +41,7 @@ import {
   layoutPrintAndGlue,
 } from './lib/layout.ts'
 import { totalCopies } from './lib/deck.ts'
+import { hasPrintableFront } from './lib/piece.ts'
 import {
   summarizeAllModes,
   summarizePrint,
@@ -360,9 +361,8 @@ function App() {
   })
   const cardCount = cards.length
   const cardCopyCount = totalCopies(cards)
-  const missingFrontCount = cards.filter(
-    (card) => !card.frontProcessedSrc || !card.frontCrop,
-  ).length
+  const missingFrontCount = cards.filter((card) => !hasPrintableFront(card))
+    .length
   async function handlePresetChange(nextPreset: PresetName) {
     if (
       nextPreset === presetName ||
@@ -746,6 +746,7 @@ function App() {
         onSelectPrinter={handleSelectPrinter}
         onDownload={handleDownload}
         onDownloadDuplex={handleDownloadDuplex}
+        onQuantityChange={cardState.setQuantity}
       />
 
       <StarterDeckDialog
