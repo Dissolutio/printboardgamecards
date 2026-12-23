@@ -43,14 +43,16 @@ function renderDialog(
     cards,
     selectedId,
     errors: { front: undefined, back: undefined },
-    handleQuantityStep: () => {},
     updateCard: () => {},
     handleImageSelect: () => {},
     handleImageRemove: () => {},
     handleCropChange: () => {},
     handleProcessedImage: () => {},
     handleError: () => {},
-    handleDuplicateCard: () => {},
+    canUndo: false,
+    canRedo: false,
+    historyPosition: 0,
+    openHistoryScope: () => () => {},
     handleUseBackForEveryCard: () => {},
   } as unknown as ReturnType<typeof useCards>
 
@@ -64,7 +66,6 @@ function renderDialog(
       initialSide={initialSide}
       onSelect={() => {}}
       onBleedModeChange={() => {}}
-      onDelete={() => {}}
     />,
   )
 }
@@ -171,14 +172,16 @@ describe('CardEditorDialog', () => {
     ).toEqual(cropData)
   })
 
-  it('renders the dialog navigation, duplicate, delete, and Done actions', () => {
+  it('keeps undo in view and leaves copies, duplicate, and delete out', () => {
     const markup = renderDialog([makeCard('card-1'), makeCard('card-2')], 'card-1')
 
     expect(markup).toContain('aria-label="Next card"')
-    expect(markup).toContain('>Duplicate card</button>')
-    expect(markup).toContain('>Delete card</button>')
+    expect(markup).toMatch(/aria-label="Undo"[^>]*disabled=""/)
+    expect(markup).toMatch(/aria-label="Redo"[^>]*disabled=""/)
+    expect(markup).not.toContain('Duplicate card')
+    expect(markup).not.toContain('Delete card')
+    expect(markup).not.toContain('Copies')
     expect(markup).toContain('>Next: back</button>')
-    expect(markup).toContain('>Copies</span>')
     expect(markup).toContain('aria-label="Close"')
   })
 
@@ -204,26 +207,17 @@ describe('CardEditorDialog', () => {
     expect(markup).not.toContain('Use a plain color')
   })
 
-  it('keeps advanced crop and bleed controls behind More', () => {
+  it('opens the Size tools inline under a tool row', () => {
     const markup = renderDialog([makeCard('card-1')], 'card-1')
 
-    expect(markup).toContain('>More</summary>')
-    expect(markup).toContain('>Fit</button>')
-    expect(markup).toContain('>Fill card</button>')
-    expect(markup).toContain('May print blurry.')
-    expect(markup).toContain('Dashes show the cut line.')
-    expect(markup).toContain('class="card-editor-zoom-slider min-h-11 flex-1"')
-    expect(markup).toContain('aria-label="Close more controls"')
-    expect(markup).toContain(
-      'class="btn btn-ghost min-h-11 px-3" aria-label="Close more controls" type="button">×</button>',
-    )
-    expect(markup).not.toMatch(/<details[^>]* open="">/)
-
-    const sharpMarkup = renderDialog(
-      [{ ...makeCard('sharp-card'), frontCrop: { x: 0, y: 0, width: 600, height: 840 } }],
-      'sharp-card',
-    )
-    expect(sharpMarkup).toContain('>Sharp enough</span>')
+    expect(markup).toContain('aria-label="Editing tools"')
+    expect(markup).toContain('aria-expanded="true"')
+    expect(markup).toContain('Shows the whole picture. Empty edges may show.')
+    expect(markup).toContain('Covers the whole card. Picture edges may be cut off.')
+    expect(markup).toContain('card-editor-zoom-slider')
+    expect(markup).toContain('This picture may print blurry.')
+    expect(markup).not.toContain('>More<')
+    expect(markup).not.toContain('<details')
   })
 
   it('uses the compact crop workspace on the back step', () => {

@@ -178,7 +178,6 @@ function App() {
     beginCardOperation,
     isCurrentCardOperation,
     handleAddCard,
-    handleDeleteCard,
   } = cardState
   function updateSettings(next: Partial<HistorySettings>) {
     const updated = cardState.commitSettings(next)
@@ -698,7 +697,6 @@ function App() {
         initialSide={initialEditorSide}
         onSelect={selectCard}
         onBleedModeChange={handleBleedModeChange}
-        onDelete={handleDeleteCard}
       />
 
       <input

@@ -53,9 +53,6 @@ describe('starter deck crop seeding', () => {
         bleedMode="COLOR"
         bleed={9}
         background={card.backBackground}
-        compact
-        singleColumn
-        showHeading={false}
         seedMissingCrop
         onImageSelect={noOp}
         onImageRemove={noOp}
@@ -68,7 +65,7 @@ describe('starter deck crop seeding', () => {
     )
 
     expect(markup).toContain('grid min-w-0 gap-3 grid-cols-1')
-    expect(markup).not.toContain('min-[700px]:grid-cols')
+    expect(markup).not.toContain('card-editor-layout')
     expect(markup).toContain('cropper-workspace')
   })
 })
