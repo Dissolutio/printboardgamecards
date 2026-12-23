@@ -28,6 +28,9 @@ type DeckHeaderProps = {
   onAlignPrinter: () => void
   onAdjustPdf: () => void
   onHelp: () => void
+  selecting?: boolean
+  selectDisabled?: boolean
+  onStartSelecting?: () => void
 }
 
 function SideSwitch({
@@ -78,6 +81,9 @@ export default function DeckHeader({
   onAlignPrinter,
   onAdjustPdf,
   onHelp,
+  selecting = false,
+  selectDisabled = false,
+  onStartSelecting,
 }: DeckHeaderProps) {
   function handleNameChange(event: ChangeEvent<HTMLInputElement>) {
     onProjectNameChange(event.currentTarget.value)
@@ -119,8 +125,20 @@ export default function DeckHeader({
       </div>
       <div className="hidden min-[1000px]:block min-[1000px]:flex-1" />
       <button
+        data-select-button
+        aria-label={translate('deck.select.startName')}
+        className={`btn btn-ghost hidden h-11 min-h-11 shrink-0 px-3 min-[700px]:ml-auto min-[700px]:inline-flex min-[1000px]:ml-0 ${
+          selecting ? 'invisible' : ''
+        }`}
+        type="button"
+        disabled={selectDisabled}
+        onClick={onStartSelecting}
+      >
+        {translate('deck.select.start')}
+      </button>
+      <button
         aria-label={translate('undo.button')}
-        className="btn btn-ghost h-11 min-h-11 w-11 shrink-0 p-0 min-[700px]:ml-auto min-[1000px]:ml-0"
+        className="btn btn-ghost h-11 min-h-11 w-11 shrink-0 p-0"
         type="button"
         disabled={historyDisabled || !canUndo}
         onClick={onUndo}

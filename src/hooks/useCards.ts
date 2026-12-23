@@ -12,7 +12,12 @@ import {
   duplicateCard,
   stepQuantity,
 } from '../lib/deck.ts'
-import { createCard, objectUrls } from '../lib/cardOps.ts'
+import {
+  createCard,
+  deleteCards,
+  duplicateCards,
+  objectUrls,
+} from '../lib/cardOps.ts'
 import {
   CARD_PRESETS,
   DEFAULT_BLEED,
@@ -91,6 +96,7 @@ export function useCards({
   showUndoToast: (
     key:
       | 'undo.toast.cardDeleted'
+      | 'undo.toast.cardsDeleted'
       | 'undo.toast.imageRemoved'
       | 'undo.toast.backsReplaced',
     params?: { count: number },
@@ -337,6 +343,37 @@ export function useCards({
     if (removedCard) releaseUnusedUrls(objectUrls(removedCard), nextCards)
 
     if (selectedId === cardId) {
+      setSelectedId(nextCards[0]?.id ?? '')
+      setErrors({ front: undefined, back: undefined })
+    }
+  }
+
+  function handleDuplicateCards(cardIds: ReadonlySet<string>): string[] {
+    if (starterDeckOperationInProgress.current) return []
+    const result = duplicateCards(cardsRef.current, cardIds, () => crypto.randomUUID())
+    if (result.newIds.length === 0) return []
+    // An older toast would offer to undo the wrong action.
+    onHistoryRestore()
+    replaceCards(result.cards)
+    setSelectedId(result.newIds[0]!)
+    setErrors({ front: undefined, back: undefined })
+    return result.newIds
+  }
+
+  function handleDeleteCards(cardIds: ReadonlySet<string>) {
+    if (starterDeckOperationInProgress.current) return
+    const { cards: nextCards, removed } = deleteCards(
+      cardsRef.current,
+      cardIds,
+      () => crypto.randomUUID(),
+    )
+    if (removed.length === 0) return
+    for (const card of removed) beginCardOperation(card.id)
+    replaceCards(nextCards, { label: 'cardDeleted' })
+    showUndoToast('undo.toast.cardsDeleted', { count: removed.length })
+    releaseUnusedUrls(removed.flatMap(objectUrls), nextCards)
+
+    if (!nextCards.some((card) => card.id === selectedIdRef.current)) {
       setSelectedId(nextCards[0]?.id ?? '')
       setErrors({ front: undefined, back: undefined })
     }
@@ -627,6 +664,8 @@ export function useCards({
     handleAddCard,
     handleDuplicateCard,
     handleDeleteCard,
+    handleDuplicateCards,
+    handleDeleteCards,
     handleImageSelect,
     handleImageRemove,
     handleCropChange,

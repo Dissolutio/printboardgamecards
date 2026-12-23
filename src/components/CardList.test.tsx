@@ -55,4 +55,24 @@ describe('CardList deck grid', () => {
     expect(markup).toContain('Card 1, front, has a picture')
     expect(markup).not.toContain('Or start with a 52-card deck')
   })
+
+  it('turns tiles into check boxes and disables the add tile while selecting', () => {
+    const markup = renderToStaticMarkup(
+      <CardList
+        cards={[card, { ...card, id: 'card-2' }]}
+        cardSize={{ width: 180, height: 252 }}
+        side="front"
+        disabled={false}
+        onAdd={() => {}}
+        onSelect={() => {}}
+        onStartStarterDeck={() => {}}
+        selection={new Set(['card-2'])}
+      />,
+    )
+
+    expect(markup.match(/role="checkbox"/g)).toHaveLength(2)
+    expect(markup.match(/aria-checked="true"/g)).toHaveLength(1)
+    expect(markup.match(/data-check-circle/g)).toHaveLength(2)
+    expect(markup).toMatch(/aria-label="Add card"[^>]*disabled=""/)
+  })
 })

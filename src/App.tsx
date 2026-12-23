@@ -77,6 +77,8 @@ function App() {
   } = useSettings()
   const [isChangingPreset, setIsChangingPreset] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
+  // Changes when the whole deck is replaced, so that card selection ends.
+  const [deckVersion, setDeckVersion] = useState(0)
   const [projectName, setProjectName] = useState('Untitled deck')
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false)
   const [printDialogOpen, setPrintDialogOpen] = useState(false)
@@ -107,6 +109,7 @@ function App() {
   const showUndoToast = (
     key:
       | 'undo.toast.cardDeleted'
+      | 'undo.toast.cardsDeleted'
       | 'undo.toast.imageRemoved'
       | 'undo.toast.backsReplaced'
       | 'undo.toast.projectOpened'
@@ -299,9 +302,11 @@ function App() {
     setIsChangingPreset,
     confirm,
     onProjectOpened: () => {
+      setDeckVersion((version) => version + 1)
       showUndoToast('undo.toast.projectOpened')
     },
     onStarterDeckCreated: () => {
+      setDeckVersion((version) => version + 1)
       showUndoToast('undo.toast.starterDeckCreated')
     },
     pageCount,
@@ -564,6 +569,7 @@ function App() {
     setProjectName('Untitled deck')
     setErrors({ front: undefined, back: undefined })
     setInitialEditorSide('front')
+    setDeckVersion((version) => version + 1)
     showUndoToast('undo.toast.starterDeckCreated')
   }
 
@@ -647,6 +653,9 @@ function App() {
       <DeckScreen
         cards={cards}
         cardSize={cardSize}
+        deckVersion={deckVersion}
+        onDuplicateCards={cardState.handleDuplicateCards}
+        onDeleteCards={cardState.handleDeleteCards}
         projectName={projectName}
         cardCount={cardCount}
         summary={summaries[printMode]}
