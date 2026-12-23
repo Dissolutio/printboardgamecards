@@ -81,10 +81,10 @@ describe('PrintSettingsPanel', () => {
     expect(renderPanel('TWO_SIDES_HAND')).not.toContain('Card orientation on the page')
   })
 
-  it('uses clear card-side capacity text in the print dialog', () => {
+  it('shows the sheet count and capacity for each print choice', () => {
     const markup = renderPanel('ONE_SIDE_GLUE', true)
-    expect(markup).toContain('8 printed sides per page.')
-    expect(markup).not.toContain('pieces')
+    expect(markup).toContain('1 sheet. 4 cards on each, front and back.')
+    expect(markup).toContain('1 sheet. 4 cards on each.')
   })
 
   it('lists hand cutting before print and glue in the print dialog', () => {

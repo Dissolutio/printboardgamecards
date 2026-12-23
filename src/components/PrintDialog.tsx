@@ -306,7 +306,7 @@ function PrintFlowDialog({
                 moreOpen ? 'overflow-y-auto' : 'overflow-hidden'
               }`}
             >
-              <div className="mb-[52px]">
+              <div className="mb-[52px] md:mb-4">
                 <PageSummary
                   illustrations={illustrations}
                   paper={paper}

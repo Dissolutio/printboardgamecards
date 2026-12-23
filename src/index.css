@@ -260,6 +260,10 @@ a:hover {
     max-width: 680px;
   }
 
+  .print-dialog-panel:has(.print-flow-step-2) {
+    height: min(810px, 90vh);
+  }
+
   .print-dialog-panel > header {
     min-height: 48px;
     padding-block: 4px;

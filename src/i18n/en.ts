@@ -209,6 +209,16 @@ export const en: Catalog = {
     one: '{count} card per page',
     other: '{count} cards per page',
   },
+  'print.choice.hand': {
+    one: '{count} {sheetUnit}. {cards} {cardUnit} on each.',
+    other: '{count} {sheetUnit}. {cards} {cardUnit} on each.',
+  },
+  'print.choice.glue': {
+    one: '{count} {sheetUnit}. {cards} {cardUnit} on each, front and back.',
+    other: '{count} {sheetUnit}. {cards} {cardUnit} on each, front and back.',
+  },
+  'print.unit.card': 'card',
+  'print.unit.cards': 'cards',
   'print.fronts': 'Fronts',
   'print.backs': 'Backs',
   'print.frontSide': 'Front side',

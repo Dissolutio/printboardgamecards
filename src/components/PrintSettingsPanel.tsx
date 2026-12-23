@@ -1,8 +1,5 @@
 import { formatNumber } from '../i18n/numbers.ts'
-import {
-  printCapacityLabel,
-  printSummaryLabels,
-} from '../lib/printSummaryLabels.ts'
+import { printSummaryLabels } from '../lib/printSummaryLabels.ts'
 import type { ModeSummary, PrintMode } from '../lib/printSummary.ts'
 import type { PieceOrientation } from '../lib/geometry.ts'
 import { createTranslator } from '../i18n/messages.ts'
@@ -77,10 +74,33 @@ export default function PrintSettingsPanel({
         )}
         {modes.map(({ value, labelKey }) => {
           const unavailable = value === 'TWO_SIDES_MACHINE'
+          const summary = summaries[value]
+          const cardsPerSide =
+            value === 'ONE_SIDE_GLUE'
+              ? summary.cardsPerPage / 2
+              : summary.cardsPerPage
           const modeLine = unavailable
             ? translate('deck.print.comingLater')
             : conciseModeLine
-              ? printCapacityLabel(summaries[value], locale)
+              ? translate(
+                  value === 'ONE_SIDE_GLUE'
+                    ? 'print.choice.glue'
+                    : 'print.choice.hand',
+                  {
+                    count: summary.sheets,
+                    cards: formatNumber(cardsPerSide, locale),
+                    sheetUnit: translate(
+                      summary.sheets === 1
+                        ? 'print.unit.sheet'
+                        : 'print.unit.sheets',
+                    ),
+                    cardUnit: translate(
+                      cardsPerSide === 1
+                        ? 'print.unit.card'
+                        : 'print.unit.cards',
+                    ),
+                  },
+                )
               : printSummaryLabels(summaries[value], cardCount, locale).modeLine
           return (
             <label
