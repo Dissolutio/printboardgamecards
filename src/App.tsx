@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import AdjustPdfDialog from './components/AdjustPdfDialog.tsx'
-import CalibrationPanel from './components/CalibrationPanel.tsx'
 import CardEditorDialog from './components/CardEditorDialog.tsx'
 import DeckScreen from './components/DeckScreen.tsx'
 import DeckSettingsDialog from './components/DeckSettingsDialog.tsx'
 import { Dialog } from './components/Dialog.tsx'
-import ExportPanel from './components/ExportPanel.tsx'
-import PrintSettingsPanel from './components/PrintSettingsPanel.tsx'
+import PrintDialog from './components/PrintDialog.tsx'
 import StarterDeckDialog from './components/StarterDeckDialog.tsx'
 import Toast from './components/Toast.tsx'
 import { useConfirm } from './components/useConfirm.tsx'
@@ -15,6 +13,7 @@ import CalibrationDoc from './pdf/CalibrationDoc.tsx'
 import { useCards } from './hooks/useCards.ts'
 import { prepareSideCrop, useProjectIo } from './hooks/useProjectIo.tsx'
 import { usePrinterProfiles } from './hooks/usePrinterProfiles.ts'
+import { usePrintMode } from './hooks/usePrintMode.ts'
 import {
   useSettings,
   type PaperName,
@@ -36,7 +35,6 @@ import {
 } from './lib/geometry.ts'
 import {
   exportCalibrationPt,
-  hasCalibration,
 } from './lib/printerProfiles.ts'
 import {
   layoutDuplexPages,
@@ -46,7 +44,6 @@ import { totalCopies } from './lib/deck.ts'
 import {
   summarizeAllModes,
   summarizePrint,
-  type PrintMode,
 } from './lib/printSummary.ts'
 import type { BleedMode, CardSide } from './types.ts'
 import { createTranslator } from './i18n/messages.ts'
@@ -107,9 +104,6 @@ function App() {
   const [toastMessage, setToastMessage] = useState<string>()
   const toastTimer = useRef<number | undefined>(undefined)
   const historyBusyRef = useRef(false)
-  const projectLoadInProgressRef = useRef(false)
-  const requestedPrintModeRef = useRef<PrintMode | undefined>(undefined)
-  const previousExportModeRef = useRef(exportMode)
   const showUndoToast = (
     key:
       | 'undo.toast.cardDeleted'
@@ -192,17 +186,6 @@ function App() {
     }
   }
 
-  function handlePrintModeChange(nextMode: PrintMode) {
-    if (nextMode === 'TWO_SIDES_MACHINE') return
-    const nextExportMode =
-      nextMode === 'ONE_SIDE_GLUE' ? 'PRINT_GLUE' : 'DUPLEX'
-    if (nextExportMode !== exportMode) {
-      requestedPrintModeRef.current = nextMode
-    }
-    setPrintMode(nextMode)
-    updateSettings({ exportMode: nextExportMode })
-  }
-
   function undoFromToast() {
     clearUndoToast()
     cardState.undo()
@@ -275,12 +258,6 @@ function App() {
     setCalibrationUpdated,
     calibrationStorageWarning,
     calibrationPt,
-    hasCalibrationScale,
-    hasFoldGauge,
-    validScaleGap,
-    scaleEstimate,
-    validRulerDistance,
-    rulerEstimate,
     commitCalibrationAxis,
     resetCalibration,
     applyObservedCorrection,
@@ -358,42 +335,16 @@ function App() {
     isLoadingProject ||
     isCreatingStarterDeck ||
     isExporting
-  const [printMode, setPrintMode] = useState<PrintMode>(() =>
-    exportMode === 'DUPLEX' ? 'TWO_SIDES_HAND' : 'ONE_SIDE_GLUE',
-  )
-  useEffect(() => {
-    if (isLoadingProject) {
-      projectLoadInProgressRef.current = true
-      return
-    }
-
-    if (projectLoadInProgressRef.current) {
-      setPrintMode(exportMode === 'DUPLEX' ? 'TWO_SIDES_HAND' : 'ONE_SIDE_GLUE')
-      projectLoadInProgressRef.current = false
-      requestedPrintModeRef.current = undefined
-      previousExportModeRef.current = exportMode
-      return
-    }
-
-    if (previousExportModeRef.current === exportMode) return
-    previousExportModeRef.current = exportMode
-
-    if (requestedPrintModeRef.current) {
-      requestedPrintModeRef.current = undefined
-      return
-    }
-
-    const restoredMode =
-      exportMode === 'DUPLEX' ? 'TWO_SIDES_HAND' : 'ONE_SIDE_GLUE'
-    setPrintMode(restoredMode)
-  }, [exportMode, isLoadingProject])
+  const { printMode, handlePrintModeChange } = usePrintMode({
+    exportMode,
+    isLoadingProject,
+    updateSettings,
+  })
   useEffect(() => {
     historyBusyRef.current = historyBusy
   }, [historyBusy])
   const isProjectControlsDisabled =
     isChangingPreset || isSavingProject || isLoadingProject || isExporting || isCreatingStarterDeck
-  const calibratedDownloadNeedsOffsets =
-    pageCount > 0 && !hasCalibration(activeProfile) && !isProjectControlsDisabled
   const summaries = summarizeAllModes({
     cards,
     presetName,
@@ -760,59 +711,42 @@ function App() {
         onPaperChange={(value) => updateSettings({ paperName: value })}
       />
 
-      <Dialog
+      <PrintDialog
         open={printDialogOpen}
         onClose={() => setPrintDialogOpen(false)}
-        title={translate('deck.print.title')}
-        closeButtonLabel={translate('deck.settings.close')}
-        fullScreenOnPhone
-        footer={
-          <button
-            className="btn btn-outline min-h-11"
-            type="button"
-            onClick={() => setPrintDialogOpen(false)}
-          >
-            {translate('deck.settings.done')}
-          </button>
+        calibrationOpen={calibrationDialogOpen}
+        onCalibrationClose={() => setCalibrationDialogOpen(false)}
+        onCalibrationOpen={() => setCalibrationDialogOpen(true)}
+        cards={cards}
+        paperName={paperName}
+        presetName={presetName}
+        paper={paper}
+        printMode={printMode}
+        pieceOrientation={pieceOrientation}
+        summaries={summaries}
+        autoSummary={autoSummary}
+        cardCount={cardCopyCount}
+        missingCardCount={missingFrontCount}
+        disabled={isProjectControlsDisabled}
+        loadingProject={isLoadingProject}
+        isExporting={isExporting}
+        exportError={exportError}
+        activeProfile={activeProfile}
+        printerProfiles={printerProfiles}
+        printerState={printer}
+        onDownloadCalibrationSheet={handleDownloadCalibrationSheet}
+        onPrintModeChange={handlePrintModeChange}
+        onPaperChange={(value) => updateSettings({ paperName: value })}
+        onPieceOrientationChange={(value) =>
+          updateSettings({
+            pieceOrientation:
+              value === 'UPRIGHT' || value === 'ROTATED' ? value : 'AUTO',
+          })
         }
-      >
-        <div className="space-y-5">
-          <PrintSettingsPanel
-            printMode={printMode}
-            pieceOrientation={pieceOrientation}
-            summaries={summaries}
-            autoSummary={autoSummary}
-            cardCount={cardCopyCount}
-            disabled={isProjectControlsDisabled}
-            loadingProject={isLoadingProject}
-            onPrintModeChange={handlePrintModeChange}
-            onPieceOrientationChange={(value) =>
-              updateSettings({
-                pieceOrientation:
-                  value === 'UPRIGHT' || value === 'ROTATED' ? value : 'AUTO',
-              })
-            }
-          />
-          <ExportPanel
-            cards={cards}
-            pageCount={pageCount}
-            exportMode={exportMode}
-            activeProfile={activeProfile}
-            calibratedDownloadNeedsOffsets={calibratedDownloadNeedsOffsets}
-            disabled={isProjectControlsDisabled}
-            isExporting={isExporting}
-            isSavingProject={isSavingProject}
-            isLoadingProject={isLoadingProject}
-            exportError={exportError}
-            includeProjectActions={false}
-            projectFileInput={openProjectFileInput}
-            onDownload={handleDownload}
-            onDownloadDuplex={handleDownloadDuplex}
-            onSaveProject={handleSaveProject}
-            onLoadProject={handleLoadProject}
-          />
-        </div>
-      </Dialog>
+        onSelectPrinter={handleSelectPrinter}
+        onDownload={handleDownload}
+        onDownloadDuplex={handleDownloadDuplex}
+      />
 
       <StarterDeckDialog
         open={starterDeckDialogOpen}
@@ -849,60 +783,6 @@ function App() {
           <p>{translate('deck.how.print')}</p>
           <p>{translate('deck.how.device')}</p>
         </div>
-      </Dialog>
-
-      <Dialog
-        open={calibrationDialogOpen}
-        onClose={() => setCalibrationDialogOpen(false)}
-        title="Two-sided printing"
-        fullScreenOnPhone
-        footer={
-          <div className="flex justify-end">
-            <button
-              className="btn btn-outline min-h-11"
-              type="button"
-              onClick={() => setCalibrationDialogOpen(false)}
-            >
-              Close
-            </button>
-          </div>
-        }
-      >
-        <CalibrationPanel
-          disabled={isProjectControlsDisabled}
-          printMode={printMode}
-          printerProfiles={printerProfiles}
-          activeProfile={activeProfile}
-          hasCalibrationScale={hasCalibrationScale}
-          hasFoldGauge={hasFoldGauge}
-          scaleGapInput={scaleGapInput}
-          setScaleGapInput={setScaleGapInput}
-          validScaleGap={validScaleGap}
-          scaleEstimate={scaleEstimate}
-          rulerDistanceInput={rulerDistanceInput}
-          setRulerDistanceInput={setRulerDistanceInput}
-          validRulerDistance={validRulerDistance}
-          rulerEstimate={rulerEstimate}
-          paperName={paperName}
-          observedXmm={observedXmm}
-          setObservedXmm={setObservedXmm}
-          observedYmm={observedYmm}
-          setObservedYmm={setObservedYmm}
-          calibrationUpdated={calibrationUpdated}
-          setCalibrationUpdated={setCalibrationUpdated}
-          calibrationDraft={calibrationDraft}
-          setCalibrationDraft={setCalibrationDraft}
-          calibrationStorageWarning={calibrationStorageWarning}
-          isExporting={isExporting}
-          onSelectPrinter={handleSelectPrinter}
-          onAddPrinter={handleAddPrinter}
-          onRenamePrinter={handleRenamePrinter}
-          onDeletePrinter={handleDeletePrinter}
-          onResetCalibration={resetCalibration}
-          onDownloadCalibrationSheet={handleDownloadCalibrationSheet}
-          onApplyObservedCorrection={applyObservedCorrection}
-          onCommitCalibrationAxis={commitCalibrationAxis}
-        />
       </Dialog>
 
       <AdjustPdfDialog

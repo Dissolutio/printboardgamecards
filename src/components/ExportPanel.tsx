@@ -1,139 +1,112 @@
-import type { ChangeEvent, RefObject } from 'react'
-import { totalCopies } from '../lib/deck.ts'
 import type { ExportKind, PrinterProfile } from '../lib/printerProfiles.ts'
 import { hasCalibration } from '../lib/printerProfiles.ts'
-import type { Card } from '../types.ts'
+import type { ExportMode } from '../hooks/useSettings.ts'
+import { createTranslator } from '../i18n/messages.ts'
+import { en } from '../i18n/en.ts'
 
-type ExportMode = 'PRINT_GLUE' | 'DUPLEX'
+const translate = createTranslator(en, 'en')
 
-type ExportPanelProps = {
-  cards: Card[]
-  pageCount: number
+type DownloadAction = {
+  label: string
+  kind?: ExportKind
+  run: () => void
+}
+
+function createDownloadActions({
+  exportMode,
+  activeProfile,
+  onDownload,
+  onDownloadDuplex,
+}: {
   exportMode: ExportMode
   activeProfile: PrinterProfile
-  calibratedDownloadNeedsOffsets: boolean
-  disabled: boolean
-  isExporting: boolean
-  isSavingProject: boolean
-  isLoadingProject: boolean
-  exportError?: string
-  includeProjectActions?: boolean
-  projectFileInput: RefObject<HTMLInputElement | null>
   onDownload: () => void
   onDownloadDuplex: (kind: ExportKind) => void
-  onSaveProject: () => void
-  onLoadProject: (event: ChangeEvent<HTMLInputElement>) => void
+}): DownloadAction[] {
+  if (exportMode === 'PRINT_GLUE') {
+    return [{ label: 'print.download', kind: undefined, run: onDownload }]
+  }
+
+  const calibrated = hasCalibration(activeProfile)
+  const primaryKind: ExportKind = calibrated ? 'CALIBRATED' : 'ORIGINAL'
+  return [
+    {
+      label: calibrated ? 'print.download.calibrated' : 'print.download',
+      kind: primaryKind,
+      run: () => onDownloadDuplex(primaryKind),
+    },
+    ...(calibrated
+      ? [
+          {
+            label: 'print.download.original',
+            kind: 'ORIGINAL' as const,
+            run: () => onDownloadDuplex('ORIGINAL'),
+          },
+        ]
+      : []),
+  ]
+}
+
+type ExportPanelProps = {
+  exportMode: ExportMode
+  activeProfile: PrinterProfile
+  disabled: boolean
+  isExporting: boolean
+  exportError?: string
+  onDownload: () => void
+  onDownloadDuplex: (kind: ExportKind) => void
 }
 
 export default function ExportPanel({
-  cards,
-  pageCount,
   exportMode,
   activeProfile,
-  calibratedDownloadNeedsOffsets,
   disabled,
   isExporting,
-  isSavingProject,
-  isLoadingProject,
   exportError,
-  includeProjectActions = true,
-  projectFileInput,
   onDownload,
   onDownloadDuplex,
-  onSaveProject,
-  onLoadProject,
 }: ExportPanelProps) {
+  const actions = createDownloadActions({
+    exportMode,
+    activeProfile,
+    onDownload,
+    onDownloadDuplex,
+  })
+
   return (
-    <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-box border border-base-300 bg-base-100 p-5">
-      <div className="flex flex-wrap items-center gap-4">
-        <p className="text-sm text-base-content/60">
-          {pageCount} {exportMode === 'DUPLEX' ? 'page pair' : 'page'}
-          {pageCount === 1 ? '' : 's'} · {totalCopies(cards)} total copies
-        </p>
-        {exportMode === 'PRINT_GLUE' ? (
+    <div className="print-dialog-export-actions flex min-w-0 flex-1 flex-wrap justify-end gap-2">
+      {actions.map(({ label, kind, run }, index) => {
+        const text =
+          isExporting
+            ? translate('print.download.preparing')
+            : translate(label, {
+                printer: activeProfile.name,
+              })
+        return (
           <button
-            className="btn btn-primary"
+            key={`${kind ?? 'glue'}-${index}`}
+            className={`btn min-h-11 ${index === 0 ? 'btn-primary' : 'btn-outline'}`}
             type="button"
             data-download-button
-            disabled={pageCount === 0 || disabled}
-            onClick={onDownload}
+            disabled={disabled || isExporting}
+            onClick={run}
           >
-            {isExporting ? 'Preparing PDF…' : 'Download PDF'}
+            {text}
           </button>
-        ) : (
-          <>
-            <button
-              className="btn btn-primary"
-              type="button"
-              data-download-button
-              disabled={pageCount === 0 || disabled}
-              onClick={() => onDownloadDuplex('ORIGINAL')}
-            >
-              {isExporting ? 'Preparing PDF…' : 'Download PDF (original, shareable)'}
-            </button>
-            <button
-              className="btn btn-outline"
-              type="button"
-              data-download-button
-              disabled={pageCount === 0 || !hasCalibration(activeProfile) || disabled}
-              title={
-                calibratedDownloadNeedsOffsets
-                  ? 'Set offsets in the calibration section to enable this.'
-                  : undefined
-              }
-              onClick={() => onDownloadDuplex('CALIBRATED')}
-            >
-              Download calibrated for {activeProfile.name}
-            </button>
-            {calibratedDownloadNeedsOffsets && (
-              <span className="text-sm text-base-content/60">
-                Set offsets in the calibration section to enable this.
-              </span>
-            )}
-          </>
-        )}
-        {includeProjectActions && <button
-          className="btn btn-outline"
-          type="button"
-          disabled={disabled}
-          onClick={onSaveProject}
-        >
-          {isSavingProject ? 'Saving…' : 'Save project'}
-        </button>}
-        {includeProjectActions && <button
-          className="btn btn-outline"
-          type="button"
-          disabled={disabled}
-          onClick={() => projectFileInput.current?.click()}
-        >
-          {isLoadingProject ? 'Loading...' : 'Load project'}
-        </button>}
-        {includeProjectActions && (
-          <input
-            ref={projectFileInput}
-            className="hidden"
-            type="file"
-            accept=".json,application/json"
-            disabled={disabled}
-            onChange={onLoadProject}
-          />
-        )}
-      </div>
-      {exportMode === 'DUPLEX' && (
-        <p className="w-full text-sm text-base-content/70">
-          Calibrated files only work on the printer they were measured on. Share the original.
+        )
+      })}
+      {exportMode === 'DUPLEX' && hasCalibration(activeProfile) && (
+        <p className="basis-full text-right text-xs text-base-content/70">
+          {translate('print.calibrated.note', {
+            printer: activeProfile.name,
+          })}
         </p>
       )}
-      <p className="max-w-2xl text-sm font-medium text-warning">
-        {exportMode === 'DUPLEX'
-          ? 'Print at Actual Size. Flip on Long Edge. If printing by hand: print page 1, reload the sheet flipped on its long edge, then print page 2.'
-          : 'Print at Actual Size / 100% scale. Do not use Fit to Page.'}
-      </p>
       {exportError && (
-        <p role="alert" className="w-full text-sm text-error">
+        <p role="alert" className="basis-full text-sm text-error">
           {exportError}
         </p>
       )}
-    </section>
+    </div>
   )
 }

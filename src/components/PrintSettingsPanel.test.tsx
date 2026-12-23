@@ -18,7 +18,11 @@ const cards: Card[] = [
 ]
 
 describe('PrintSettingsPanel', () => {
-  function renderPanel(printMode: 'ONE_SIDE_GLUE' | 'TWO_SIDES_HAND') {
+  function renderPanel(
+    printMode: 'ONE_SIDE_GLUE' | 'TWO_SIDES_HAND',
+    conciseModeLine = false,
+    handCutFirst = false,
+  ) {
     const summaries = summarizeAllModes({
       cards,
       presetName: 'POKER',
@@ -36,6 +40,8 @@ describe('PrintSettingsPanel', () => {
         loadingProject={false}
         onPrintModeChange={() => {}}
         onPieceOrientationChange={() => {}}
+        conciseModeLine={conciseModeLine}
+        handCutFirst={handCutFirst}
       />,
     )
   }
@@ -73,5 +79,18 @@ describe('PrintSettingsPanel', () => {
   it('shows card orientation only for print and glue', () => {
     expect(renderPanel('ONE_SIDE_GLUE')).toContain('Card orientation on the page')
     expect(renderPanel('TWO_SIDES_HAND')).not.toContain('Card orientation on the page')
+  })
+
+  it('uses clear card-side capacity text in the print dialog', () => {
+    const markup = renderPanel('ONE_SIDE_GLUE', true)
+    expect(markup).toContain('8 printed sides per page.')
+    expect(markup).not.toContain('pieces')
+  })
+
+  it('lists hand cutting before print and glue in the print dialog', () => {
+    const markup = renderPanel('TWO_SIDES_HAND', true, true)
+    expect(markup.indexOf('Print two sides, cut by hand')).toBeLessThan(
+      markup.indexOf('Print one side, cut, and glue'),
+    )
   })
 })
