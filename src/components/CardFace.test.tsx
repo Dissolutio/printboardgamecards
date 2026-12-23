@@ -44,7 +44,7 @@ describe('CardFace', () => {
     expect(renderFace('front', true)).toContain('aspect-ratio:198 / 270')
   })
 
-  it('uses a paper-colored placeholder instead of an unset side bleed color', () => {
+  it('draws an empty card instead of showing unreadable placeholder text', () => {
     const cardWithoutBack: Card = {
       id: 'empty-back',
       bleedMode: 'COLOR',
@@ -63,8 +63,10 @@ describe('CardFace', () => {
     )
 
     expect(markup).toContain('No back image')
-    expect(markup).toContain('background-color:#ffffff')
+    expect(markup).toContain('background-color:#1b2130')
+    expect(markup).toContain('rgba(185,172,255,.35)')
     expect(markup).not.toContain('#00ff00')
+    expect(markup).not.toContain('background-color:#ffffff')
   })
 
   it('shows a background without visible text and gives it an accessible name', () => {
