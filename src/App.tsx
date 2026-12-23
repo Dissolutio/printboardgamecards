@@ -805,10 +805,7 @@ function App() {
         open={starterDeckDialogOpen}
         onClose={() => setStarterDeckDialogOpen(false)}
         cardSize={cardSize}
-        presetName={presetName}
         paperName={paperName}
-        exportMode={exportMode}
-        pieceOrientation={pieceOrientation}
         disabled={isProjectControlsDisabled}
         isLoadingManifest={isLoadingStarterManifest}
         isProcessing={isCreatingStarterDeck}
