@@ -2,109 +2,287 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Start: make a deck</title>
+<title>Card printer on a phone</title>
 <script src="./support.js"></script>
 </head>
 <body>
 <x-dc>
 <helmet>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-body{margin:0;font-family:'IBM Plex Sans',system-ui,sans-serif;background:#10141c;color:#e8ecf4}
-a{color:#b9acff}a:hover{color:#dcd5ff}
+body{margin:0}
 </style>
 </helmet>
-<div style="width:100%;min-height:900px;box-sizing:border-box;background:#10141c;color:#e8ecf4;font-family:'IBM Plex Sans',system-ui,sans-serif;display:flex;flex-direction:column">
+<div style="width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;background:#10141c;color:#e8ecf4;font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:15px;line-height:1.35;display:flex;flex-direction:column">
 
-<div style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:18px 48px;border-bottom:1px solid #2c3547">
-<div style="display:flex;align-items:center;gap:12px;flex-grow:1">
-<svg width="32" height="32" viewBox="0 0 32 32" role="img" aria-label="Logo"><rect x="3" y="6" width="16" height="22" rx="2" fill="#2c3547" stroke="#8f7bff" stroke-width="1.5" transform="rotate(-10 11 17)"/><rect x="12" y="4" width="16" height="22" rx="2" fill="#e8ecf4" stroke="#8f7bff" stroke-width="1.5" transform="rotate(8 20 15)"/></svg>
-<span style="font-size:18px;font-weight:600">Print Board Game Cards</span>
-</div>
-<a href="Main.dc.html" style="color:#a3adc2;text-decoration:none;font-size:14px">How printing works</a>
-<a href="Main.dc.html" style="color:#a3adc2;text-decoration:none;font-size:14px">Printer calibration</a>
-<button style="min-height:44px;padding:0 18px;background:#1f2633;color:#e8ecf4;border:1px solid #2c3547;border-radius:8px;font:inherit;font-size:14px">Open project file</button>
-</div>
+<header style="height:60px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:4px;padding:0 8px;border-bottom:1px solid #2c3547">
+<button aria-label="Menu" onClick="{{openMenu}}" style="width:44px;height:44px;border:0;background:transparent;color:#e8ecf4;display:grid;place-items:center;cursor:pointer"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h16M3 11h16M3 16h16"></path></svg></button>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{deckName}}</span><span style="font-size:13px;color:#a3adc2">{{countText}}</span></div>
+<button aria-label="Undo" style="width:44px;height:44px;border:0;background:transparent;color:#e8ecf4;display:grid;place-items:center;cursor:pointer"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h9a5 5 0 0 1 0 10H8"></path></svg></button>
+<button aria-label="Settings" onClick="{{openSettings}}" style="width:44px;height:44px;border:0;background:transparent;color:#e8ecf4;display:grid;place-items:center;cursor:pointer"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"></circle><path d="M12 2.5v3M12 18.5v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"></path><circle cx="12" cy="12" r="6.800"></circle></svg></button>
+</header>
 
-<div style="display:flex;flex-wrap:wrap;gap:48px;padding:56px 48px 40px;align-items:flex-start">
-
-<div style="flex:1 1 440px;min-width:0;display:flex;flex-direction:column;gap:20px;max-width:560px">
-<h1 style="margin:0;font-size:48px;line-height:1.1;font-weight:700">Print a deck of cards at home.</h1>
-<p style="margin:0;font-size:18px;line-height:1.5;color:#a3adc2">Choose a front set and a back. The app lays out the pages for your printer.</p>
-<div style="display:flex;gap:14px;align-items:flex-end;margin-top:8px">
-<div style="width:96px;height:134px;background:#f6f4ee;border-radius:6px;color:#111;font-weight:700;font-size:22px;padding:6px 8px;box-sizing:border-box;transform:rotate(-8deg);box-shadow:0 4px 14px rgba(0,0,0,.4)">A<br><span style="font-size:26px">♠</span></div>
-<div style="width:96px;height:134px;background:#f6f4ee;border-radius:6px;color:#b3222c;font-weight:700;font-size:22px;padding:6px 8px;box-sizing:border-box;box-shadow:0 4px 14px rgba(0,0,0,.4);margin-bottom:10px">K<br><span style="font-size:26px">♥</span></div>
-<div style="width:96px;height:134px;background:#f6f4ee;border-radius:6px;color:#111;font-weight:700;font-size:22px;padding:6px 8px;box-sizing:border-box;transform:rotate(8deg);box-shadow:0 4px 14px rgba(0,0,0,.4)">Q<br><span style="font-size:26px">♣</span></div>
-<div style="width:96px;height:134px;background:#17243a;border-radius:6px;border:3px solid #f6f4ee;box-sizing:border-box;transform:rotate(16deg);margin-left:6px;box-shadow:0 4px 14px rgba(0,0,0,.4);background-image:repeating-linear-gradient(45deg,transparent 0 9px,#d8b15a 9px 10px),repeating-linear-gradient(-45deg,transparent 0 9px,#d8b15a 9px 10px)"></div>
+<div style="flex:none;display:flex;justify-content:center;padding:10px 16px 0">
+<div style="display:flex;width:100%;background:#181e29;border:1px solid #2c3547;border-radius:10px;padding:3px;box-sizing:border-box">
+<button aria-pressed="{{frontsOn}}" onClick="{{showFronts}}" style="flex:1;min-height:44px;border:0;border-radius:8px;font:inherit;font-weight:600;cursor:pointer;background:{{fBg}};color:{{fFg}}">Fronts</button>
+<button aria-pressed="{{backsOn}}" onClick="{{showBacks}}" style="flex:1;min-height:44px;border:0;border-radius:8px;font:inherit;font-weight:600;cursor:pointer;background:{{bBg}};color:{{bFg}}">Backs</button>
 </div>
 </div>
 
-<div style="flex:1 1 560px;min-width:0;max-width:680px;background:#181e29;border:1px solid #2c3547;border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:22px;box-sizing:border-box">
-<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
-<h2 style="margin:0;font-size:24px;font-weight:600">Standard 52-card deck</h2>
-<span style="font-size:14px;color:#a3adc2">Poker size, 63.5 by 88.9 mm</span>
+<main style="flex:1;min-height:0;box-sizing:border-box;padding:12px 16px;display:flex;flex-direction:column;align-items:center;justify-content:{{mainJustify}};gap:20px;overflow-x:hidden;overflow-y:auto">
+<div style="display:flex;flex-wrap:wrap;gap:{{gap}}px;width:358px">
+<sc-for list="{{tiles}}" as="t" hint-placeholder-count="52">
+<button aria-label="{{t.label}}" onClick="{{t.open}}" style="position:relative;width:{{tw}}px;height:{{th}}px;flex:none;padding:0;border:{{t.border}};border-radius:{{tr}}px;background:{{t.bg}};color:{{t.fg}};font:inherit;overflow:hidden;cursor:pointer">
+<sc-if value="{{t.face}}" hint-placeholder-val="{{true}}"><span style="position:absolute;left:0;right:0;top:12%;text-align:center;font-weight:700;font-size:{{t.fr}}px;line-height:1">{{t.r}}</span><span style="position:absolute;left:0;right:0;bottom:12%;text-align:center;font-size:{{fsSuit}}px;line-height:1">{{t.s}}</span></sc-if>
+<sc-if value="{{t.pic}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" viewBox="0 0 100 140" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%"><rect width="100" height="140" fill="#24506b"></rect><circle cx="68" cy="38" r="15" fill="#f4d58d"></circle><path d="M0 104 30 58l22 30 16-20 32 44v28H0z" fill="#17324a"></path><path d="M0 120q26-14 52-4t48-6v30H0z" fill="#3f8f7b"></path></svg></sc-if>
+<sc-if value="{{t.empty}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="position:absolute;inset:0;display:grid;place-items:center;font-weight:600;font-size:{{fsQ}}px;line-height:1">?</span></sc-if>
+<sc-if value="{{t.corners}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="position:absolute;left:8%;top:5%;font-weight:600;font-size:{{fsq}}px;line-height:1">?</span><span aria-hidden="true" style="position:absolute;right:8%;bottom:5%;font-weight:600;font-size:{{fsq}}px;line-height:1;transform:rotate(180deg)">?</span></sc-if>
+<sc-if value="{{t.inner}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="position:absolute;inset:8%;border:1.5px solid rgba(185,172,255,.35);border-radius:4px"></span></sc-if>
+</button>
+</sc-for>
+<button aria-label="Add card" onClick="{{addCard}}" style="width:{{tw}}px;height:{{th}}px;flex:none;padding:0;border:2px dashed #55617a;border-radius:{{tr}}px;background:transparent;color:#a3adc2;font:inherit;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 4v14M4 11h14"></path></svg><sc-if value="{{big}}" hint-placeholder-val="{{false}}"><span>Add card</span></sc-if></button>
 </div>
+<sc-if value="{{isNew}}" hint-placeholder-val="{{false}}">
+<div style="display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center"><span style="font-size:17px;font-weight:600">Tap the card to add your picture</span><button onClick="{{openStarter}}" style="min-height:44px;padding:0 18px;background:transparent;color:#b9acff;border:1px solid #55617a;border-radius:8px;font:inherit;font-weight:500;cursor:pointer">Or start with a 52-card deck</button></div>
+</sc-if>
+</main>
 
-<fieldset style="border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:10px">
-<legend style="padding:0;font-size:14px;font-weight:600;color:#a3adc2;margin-bottom:6px">1. Front set</legend>
-<label style="display:flex;align-items:center;gap:14px;min-height:56px;padding:8px 14px;border:2px solid #8f7bff;border-radius:10px;background:#1f2633">
-<input type="radio" name="front" checked style="width:20px;height:20px;accent-color:#8f7bff">
-<span style="display:flex;gap:4px"><span style="width:28px;height:40px;background:#f6f4ee;border-radius:3px;color:#111;font-size:12px;font-weight:700;padding:2px 3px;box-sizing:border-box">A♠</span><span style="width:28px;height:40px;background:#f6f4ee;border-radius:3px;color:#b3222c;font-size:12px;font-weight:700;padding:2px 3px;box-sizing:border-box">K♥</span><span style="width:28px;height:40px;background:#f6f4ee;border-radius:3px;color:#b3222c;font-size:12px;font-weight:700;padding:2px 3px;box-sizing:border-box">Q♦</span></span>
-<span style="font-size:15px;font-weight:500">Classic</span>
-<span style="font-size:13px;color:#a3adc2;margin-left:auto">More sets can be added later</span>
-</label>
-<label style="display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px"><input type="checkbox" style="width:20px;height:20px;accent-color:#8f7bff">Include 2 Jokers</label>
-</fieldset>
+<footer style="flex:none;box-sizing:border-box;padding:12px 16px 16px;background:#141922;border-top:1px solid #2c3547;display:flex;align-items:center;gap:14px">
+<div style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-weight:600">{{footA}}</span><span style="font-size:13px;color:{{footColor}}">{{footB}}</span></div>
+<button disabled="{{cantPrint}}" onClick="{{openPrint}}" style="min-height:52px;padding:0 26px;background:{{printBg}};color:{{printFg}};border:0;border-radius:10px;font:inherit;font-size:17px;font-weight:600;display:flex;align-items:center;gap:10px;cursor:pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"><path d="M5 7V2h10v5M5 14H2.500V7h15v7H15M5 11.500h10V18H5z"></path></svg>Print</button>
+</footer>
 
-<fieldset style="border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:10px">
-<legend style="padding:0;font-size:14px;font-weight:600;color:#a3adc2;margin-bottom:6px">2. Back</legend>
-<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
-<button style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;background:#1f2633;border:2px solid #8f7bff;border-radius:10px;color:#e8ecf4;font:inherit;font-size:13px"><span style="width:44px;height:62px;border-radius:4px;background:#17243a;border:2px solid #d8b15a;box-sizing:border-box;background-image:repeating-linear-gradient(45deg,transparent 0 6px,#d8b15a 6px 7px),repeating-linear-gradient(-45deg,transparent 0 6px,#d8b15a 6px 7px)"></span>Lattice</button>
-<button style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;background:#1f2633;border:2px solid #2c3547;border-radius:10px;color:#e8ecf4;font:inherit;font-size:13px"><span style="width:44px;height:62px;border-radius:4px;background:#8b2332;border:2px solid #f5e8ca;box-sizing:border-box;background-image:repeating-linear-gradient(90deg,transparent 0 5px,#f5e8ca 5px 10px)"></span>Stripes</button>
-<button style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;background:#1f2633;border:2px solid #2c3547;border-radius:10px;color:#e8ecf4;font:inherit;font-size:13px"><span style="width:44px;height:62px;border-radius:4px;background:#244c3a;border:2px solid #d9c49a;box-sizing:border-box;background-image:radial-gradient(circle,#d9c49a 1.5px,transparent 2px);background-size:9px 9px"></span>Dots</button>
-<button style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;background:#1f2633;border:2px dashed #7d889f;border-radius:10px;color:#e8ecf4;font:inherit;font-size:13px"><span style="width:44px;height:62px;border-radius:4px;border:2px dashed #7d889f;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-size:24px;color:#a3adc2">+</span>My image</button>
+<sc-if value="{{menu}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;background:rgba(6,8,13,.66);display:flex">
+<nav aria-label="Menu" style="width:300px;background:#181e29;border-right:1px solid #2c3547;padding:8px;box-sizing:border-box;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 4px 8px 14px"><span style="font-weight:600;font-size:17px">Your deck</span><button aria-label="Close menu" onClick="{{close}}" style="width:44px;height:44px;border:0;background:transparent;color:#e8ecf4;font-size:24px;cursor:pointer">×</button></div>
+<button onClick="{{makeNew}}" style="min-height:48px;text-align:left;padding:0 14px;border:0;border-radius:8px;background:transparent;color:#e8ecf4;font:inherit;font-size:16px;cursor:pointer">New empty deck</button>
+<button onClick="{{openStarter}}" style="min-height:48px;text-align:left;padding:0 14px;border:0;border-radius:8px;background:transparent;color:#e8ecf4;font:inherit;font-size:16px;cursor:pointer">New 52-card deck</button>
+<button style="min-height:48px;text-align:left;padding:0 14px;border:0;border-radius:8px;background:transparent;color:#e8ecf4;font:inherit;font-size:16px;cursor:pointer">Open project file</button>
+<button style="min-height:48px;text-align:left;padding:0 14px;border:0;border-radius:8px;background:transparent;color:#e8ecf4;font:inherit;font-size:16px;cursor:pointer">Save project file</button>
+<span style="height:1px;background:#2c3547;margin:10px 14px"></span>
+<span style="font-weight:600;font-size:17px;padding:8px 14px">Printer tools</span>
+<button style="min-height:48px;text-align:left;padding:0 14px;border:0;border-radius:8px;background:transparent;color:#e8ecf4;font:inherit;font-size:16px;cursor:pointer">Align my printer</button>
+<button style="min-height:48px;text-align:left;padding:0 14px;border:0;border-radius:8px;background:transparent;color:#e8ecf4;font:inherit;font-size:16px;cursor:pointer">Fix a PDF I already have</button>
+<button style="min-height:48px;text-align:left;padding:0 14px;border:0;border-radius:8px;background:transparent;color:#e8ecf4;font:inherit;font-size:16px;cursor:pointer">How printing works</button>
+<span style="flex:1"></span>
+<span style="padding:14px;font-size:13px;color:#a3adc2">Your pictures stay on this device.</span>
+</nav>
 </div>
-<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px">
-<span style="font-size:13px;color:#a3adc2">Colors</span>
-<span style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#17243a 50%,#d8b15a 50%);outline:2px solid #8f7bff;outline-offset:2px"></span>
-<span style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#8b2332 50%,#f5e8ca 50%)"></span>
-<span style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#244c3a 50%,#d9c49a 50%)"></span>
-<span style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#53334f 50%,#e5b9c9 50%)"></span>
-<label style="display:flex;align-items:center;gap:8px;margin-left:auto;min-height:44px;font-size:14px"><input type="checkbox" checked style="width:18px;height:18px;accent-color:#8f7bff">Border</label>
-</div>
-<p style="margin:0;font-size:13px;color:#a3adc2">Choosing My image opens a crop step for the back before the deck is made.</p>
-</fieldset>
+</sc-if>
 
-<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:6px;border-top:1px solid #2c3547">
-<button style="min-height:52px;padding:0 28px;background:#7a5cff;color:#fff;border:0;border-radius:10px;font:inherit;font-size:17px;font-weight:600">Create deck</button>
-<span style="font-size:14px;color:#a3adc2">52 cards. 7 pages on Letter, 8 cards per page.</span>
+<sc-if value="{{starter}}" hint-placeholder-val="{{false}}">
+<section aria-label="New 52-card deck" style="position:absolute;inset:0;background:#181e29;display:flex;flex-direction:column">
+<div style="height:60px;flex:none;display:flex;align-items:center;padding:0 8px;border-bottom:1px solid #2c3547"><button aria-label="Close new deck" onClick="{{close}}" style="width:44px;height:44px;border:0;background:transparent;color:#e8ecf4;font-size:24px;cursor:pointer">×</button><span style="flex:1;text-align:center;font-weight:600;font-size:17px">New 52-card deck</span><span style="width:44px"></span></div>
+<div style="flex:none;height:276px;background:#10141c;border-bottom:1px solid #2c3547;display:flex;align-items:center;justify-content:center;gap:20px">
+<div style="position:relative;width:148px;height:207px;border-radius:10px;background:#f6f4ee;color:#14171f"><span style="position:absolute;left:12px;top:10px;font-size:26px;font-weight:700;line-height:1">A</span><span style="position:absolute;inset:0;display:grid;place-items:center;font-size:84px;line-height:1">♠</span><span style="position:absolute;right:12px;bottom:10px;font-size:26px;font-weight:700;line-height:1;transform:rotate(180deg)">A</span></div>
+<div aria-label="Back preview" style="box-sizing:border-box;width:148px;height:207px;border-radius:10px;border:{{prevBorder}};background:{{prevBg}}"></div>
 </div>
+<div style="flex:1;min-height:0;display:flex;flex-direction:column;gap:18px;padding:18px 16px;overflow-y:auto">
+<div style="display:flex;flex-direction:column;gap:8px"><span style="font-weight:600">Back</span><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">
+<sc-for list="{{designs}}" as="d" hint-placeholder-count="3"><button aria-pressed="{{d.on}}" onClick="{{d.pick}}" style="min-height:104px;border:2px solid {{d.line}};border-radius:10px;background:#1f2633;color:#e8ecf4;font:inherit;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0;cursor:pointer"><span style="width:40px;height:56px;border-radius:4px;background:{{d.bg}}"></span><span>{{d.name}}</span></button></sc-for>
+<button style="min-height:104px;border:2px dashed #55617a;border-radius:10px;background:transparent;color:#e8ecf4;font:inherit;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0;cursor:pointer"><span aria-hidden="true" style="height:56px;display:grid;place-items:center;font-size:26px;color:#b9acff">+</span><span>My picture</span></button>
+</div></div>
+<div style="display:flex;justify-content:space-between"><sc-for list="{{palettes}}" as="c" hint-placeholder-count="6"><button aria-label="{{c.label}}" aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="width:48px;height:48px;padding:0;border:3px solid {{c.line}};border-radius:50%;background:linear-gradient(135deg,{{c.a}} 50%,{{c.b}} 50%);cursor:pointer"></button></sc-for></div>
+<div style="display:flex;gap:8px"><button aria-pressed="{{border}}" onClick="{{flipBorder}}" style="flex:1;min-height:48px;border:2px solid {{borderLine}};border-radius:10px;background:#1f2633;color:#e8ecf4;font:inherit;font-weight:600;cursor:pointer">Border</button><button aria-pressed="{{jokers}}" onClick="{{flipJokers}}" style="flex:1;min-height:48px;border:2px solid {{jokerLine}};border-radius:10px;background:#1f2633;color:#e8ecf4;font:inherit;font-weight:600;cursor:pointer">Add 2 Jokers</button></div>
 </div>
+<div style="flex:none;padding:12px 16px 16px;background:#141922;border-top:1px solid #2c3547"><button onClick="{{make52}}" style="width:100%;min-height:52px;background:#6a48f5;color:#fff;border:0;border-radius:10px;font:inherit;font-size:17px;font-weight:600;cursor:pointer">{{makeText}}</button></div>
+</section>
+</sc-if>
 
-<div style="flex:1 1 300px;min-width:0;max-width:340px;display:flex;flex-direction:column;gap:14px">
-<h2 style="margin:0;font-size:14px;font-weight:600;color:#a3adc2">Or start another way</h2>
-<button style="text-align:left;min-height:64px;padding:12px 16px;background:#181e29;color:#e8ecf4;border:1px solid #2c3547;border-radius:12px;font:inherit"><span style="display:block;font-size:15px;font-weight:600">Start with one card</span><span style="display:block;font-size:13px;color:#a3adc2;margin-top:2px">Add your own images, one card at a time.</span></button>
-<button style="text-align:left;min-height:64px;padding:12px 16px;background:#181e29;color:#e8ecf4;border:1px solid #2c3547;border-radius:12px;font:inherit"><span style="display:block;font-size:15px;font-weight:600">Open a project file</span><span style="display:block;font-size:13px;color:#a3adc2;margin-top:2px">Continue a deck you saved.</span></button>
-<div style="padding:14px 16px;background:#1f2633;border:1px solid #8f7bff;border-radius:12px;display:flex;flex-direction:column;gap:10px">
-<span style="font-size:15px;font-weight:600">Restore your last project</span>
-<span style="font-size:13px;color:#a3adc2">52 cards. Saved on this device today at 12:04.</span>
-<div style="display:flex;gap:8px"><button style="min-height:44px;padding:0 16px;background:#7a5cff;color:#fff;border:0;border-radius:8px;font:inherit;font-size:14px;font-weight:600">Restore</button><button style="min-height:44px;padding:0 16px;background:transparent;color:#e8ecf4;border:1px solid #2c3547;border-radius:8px;font:inherit;font-size:14px">Discard</button></div>
+<sc-if value="{{settings}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;background:rgba(6,8,13,.66);display:flex;align-items:flex-end">
+<section aria-label="Settings" style="width:100%;background:#181e29;border-top:1px solid #2c3547;border-radius:16px 16px 0 0;padding:12px 16px 20px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px">
+<div style="display:flex;align-items:center;justify-content:space-between"><span style="font-weight:600;font-size:18px">Settings</span><button aria-label="Close settings" onClick="{{close}}" style="width:44px;height:44px;border:0;background:transparent;color:#e8ecf4;font-size:24px;cursor:pointer">×</button></div>
+<div style="display:flex;flex-direction:column;gap:8px"><span style="font-weight:600">Card size</span>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">
+<sc-for list="{{sizes}}" as="z" hint-placeholder-count="4"><button aria-pressed="{{z.on}}" onClick="{{z.pick}}" style="min-height:112px;border:2px solid {{z.line}};border-radius:10px;background:#1f2633;color:#e8ecf4;font:inherit;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;padding:8px 2px;cursor:pointer"><span style="width:{{z.w}}px;height:{{z.h}}px;border-radius:4px;background:#f6f4ee"></span><span style="font-weight:600">{{z.name}}</span></button></sc-for>
+</div><span style="font-size:13px;color:#a3adc2">{{sizeText}}</span></div>
+<div style="display:flex;flex-direction:column;gap:8px"><span style="font-weight:600">Paper</span>
+<div style="display:flex;gap:8px"><button aria-pressed="{{isLetter}}" onClick="{{letter}}" style="flex:1;min-height:48px;border:2px solid {{letterLine}};border-radius:10px;background:#1f2633;color:#e8ecf4;font:inherit;font-weight:600;cursor:pointer">Letter</button><button aria-pressed="{{isA4}}" onClick="{{a4}}" style="flex:1;min-height:48px;border:2px solid {{a4Line}};border-radius:10px;background:#1f2633;color:#e8ecf4;font:inherit;font-weight:600;cursor:pointer">A4</button></div></div>
+<button onClick="{{close}}" style="min-height:52px;background:#6a48f5;color:#fff;border:0;border-radius:10px;font:inherit;font-size:16px;font-weight:600;cursor:pointer">Done</button>
+</section>
 </div>
-</div>
-</div>
+</sc-if>
 
-<div style="display:flex;flex-wrap:wrap;gap:20px;padding:8px 48px 40px">
-<div style="flex:1 1 280px;padding:18px 20px;border:1px solid #2c3547;border-radius:12px;background:#181e29"><div style="font-size:32px;font-weight:700">8</div><div style="font-size:15px;margin-top:2px">Poker cards per page</div><div style="font-size:13px;color:#a3adc2;margin-top:4px">Print and glue, Letter or A4. Cards turn on the page to fit more.</div></div>
-<div style="flex:1 1 280px;padding:18px 20px;border:1px solid #2c3547;border-radius:12px;background:#181e29"><div style="font-size:32px;font-weight:700">3 files</div><div style="font-size:15px;margin-top:2px">One download</div><div style="font-size:13px;color:#a3adc2;margin-top:4px">One-sided PDF, two-sided PDF, and cut files for your machine.</div></div>
-<div style="flex:1 1 280px;padding:18px 20px;border:1px solid #2c3547;border-radius:12px;background:#181e29"><div style="font-size:32px;font-weight:700">0.1 mm</div><div style="font-size:15px;margin-top:2px">Two-sided alignment</div><div style="font-size:13px;color:#a3adc2;margin-top:4px">Print one sheet, read the scale, and correct your printer.</div></div>
-<div style="flex:1 1 280px;padding:18px 20px;border:1px solid #2c3547;border-radius:12px;background:#181e29"><div style="font-size:32px;font-weight:700">On device</div><div style="font-size:15px;margin-top:2px">Nothing is uploaded</div><div style="font-size:13px;color:#a3adc2;margin-top:4px">Your images stay in this browser.</div></div>
+<sc-if value="{{editor}}" hint-placeholder-val="{{false}}">
+<section aria-label="Edit card" style="position:absolute;inset:0;background:#181e29;display:flex;flex-direction:column">
+<div style="height:60px;flex:none;display:flex;align-items:center;padding:0 8px;border-bottom:1px solid #2c3547">
+<button aria-label="Close card" onClick="{{close}}" style="width:44px;height:44px;border:0;background:transparent;color:#e8ecf4;font-size:24px;cursor:pointer">×</button>
+<span style="flex:1"></span>
+<button aria-label="Previous card" onClick="{{prev}}" style="width:44px;height:44px;border:0;background:transparent;color:#e8ecf4;font-size:24px;cursor:pointer">‹</button>
+<span style="min-width:104px;text-align:center;font-weight:600;font-size:16px">{{edTitle}}</span>
+<button aria-label="Next card" onClick="{{next}}" style="width:44px;height:44px;border:0;background:transparent;color:#e8ecf4;font-size:24px;cursor:pointer">›</button>
+<span style="flex:1"></span>
+<button aria-label="Duplicate or delete" style="width:44px;height:44px;border:0;background:transparent;color:#e8ecf4;font-size:22px;cursor:pointer">⋯</button>
 </div>
+<div style="flex:none;display:flex;gap:8px;padding:12px 16px 0">
+<button aria-pressed="{{edFront}}" onClick="{{goFront}}" style="flex:1;min-height:48px;border:2px solid {{edFLine}};border-radius:10px;background:#1f2633;color:#e8ecf4;font:inherit;font-weight:600;cursor:pointer">1. Front <span style="font-weight:400;color:{{edFCol}}">{{edFState}}</span></button>
+<button aria-pressed="{{edBack}}" onClick="{{goBack}}" style="flex:1;min-height:48px;border:2px solid {{edBLine}};border-radius:10px;background:#1f2633;color:#e8ecf4;font:inherit;font-weight:600;cursor:pointer">2. Back <span style="font-weight:400;color:{{edBCol}}">{{edBState}}</span></button>
+</div>
+<div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:14px 16px">
+<div style="position:relative;width:250px;height:350px;border-radius:14px;box-sizing:border-box;overflow:hidden;border:{{ed.border}};background:{{ed.bg}};color:{{ed.fg}}">
+<sc-if value="{{ed.face}}" hint-placeholder-val="{{false}}"><span style="position:absolute;left:18px;top:14px;font-weight:700;font-size:40px;line-height:1">{{ed.r}}</span><span style="position:absolute;inset:0;display:grid;place-items:center;font-size:120px;line-height:1">{{ed.s}}</span><span style="position:absolute;right:18px;bottom:14px;font-weight:700;font-size:40px;line-height:1;transform:rotate(180deg)">{{ed.r}}</span></sc-if>
+<sc-if value="{{ed.pic}}" hint-placeholder-val="{{false}}"><svg role="img" aria-label="Your picture" viewBox="0 0 100 140" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;transform:scale({{zoom}})"><rect width="100" height="140" fill="#24506b"></rect><circle cx="68" cy="38" r="15" fill="#f4d58d"></circle><path d="M0 104 30 58l22 30 16-20 32 44v28H0z" fill="#17324a"></path><path d="M0 120q26-14 52-4t48-6v30H0z" fill="#3f8f7b"></path></svg></sc-if>
+<sc-if value="{{ed.has}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="position:absolute;inset:11px;border:1.500px dashed #fff;border-radius:8px;box-shadow:0 0 0 1px rgba(0,0,0,.4)"></span></sc-if>
+<sc-if value="{{ed.empty}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="position:absolute;inset:0;display:grid;place-items:center;font-weight:600;font-size:150px;line-height:1">?</span></sc-if>
+<sc-if value="{{ed.corners}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="position:absolute;left:18px;top:14px;font-weight:600;font-size:34px;line-height:1">?</span><span aria-hidden="true" style="position:absolute;right:18px;bottom:14px;font-weight:600;font-size:34px;line-height:1;transform:rotate(180deg)">?</span></sc-if>
+<sc-if value="{{ed.inner}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="position:absolute;inset:14px;border:2px solid rgba(185,172,255,.35);border-radius:8px"></span></sc-if>
+</div>
+</div>
+<sc-if value="{{ed.empty}}" hint-placeholder-val="{{true}}">
+<div style="flex:none;display:flex;flex-direction:column;gap:10px;padding:0 16px 20px">
+<button onClick="{{choose}}" style="min-height:56px;background:#6a48f5;color:#fff;border:0;border-radius:10px;font:inherit;font-size:17px;font-weight:600;cursor:pointer">{{chooseText}}</button>
+<button onClick="{{plain}}" style="min-height:48px;background:transparent;color:#e8ecf4;border:1px solid #55617a;border-radius:10px;font:inherit;font-weight:500;cursor:pointer">Use a plain color</button>
+</div>
+</sc-if>
+<sc-if value="{{ed.has}}" hint-placeholder-val="{{false}}">
+<div style="flex:none;display:flex;flex-direction:column;gap:10px;padding:0 16px 14px">
+<div style="display:flex;align-items:center;justify-content:space-between;font-size:14px"><span style="color:#7ee2a8;font-weight:600">Sharp enough</span><span style="color:#a3adc2">Dashes show the cut line</span></div>
+<label style="display:flex;align-items:center;gap:12px;font-size:14px;color:#a3adc2">Zoom<input type="range" min="1" max="2.500" step="0.010" value="{{zoom}}" onInput="{{setZoom}}" style="flex:1;height:44px;margin:0;accent-color:#8f7bff"></label>
+<div style="display:flex;gap:8px"><button onClick="{{fill}}" style="flex:1;min-height:44px;background:#1f2633;color:#e8ecf4;border:1px solid #55617a;border-radius:8px;font:inherit;font-size:14px;cursor:pointer">Fill card</button><button style="flex:1;min-height:44px;background:#1f2633;color:#e8ecf4;border:1px solid #55617a;border-radius:8px;font:inherit;font-size:14px;cursor:pointer">Edge color</button><button onClick="{{clear}}" style="flex:1;min-height:44px;background:#1f2633;color:#e8ecf4;border:1px solid #55617a;border-radius:8px;font:inherit;font-size:14px;cursor:pointer">Replace</button></div>
+<sc-if value="{{offerAll}}" hint-placeholder-val="{{false}}"><button onClick="{{backAll}}" style="min-height:44px;background:transparent;color:#b9acff;border:1px solid #8f7bff;border-radius:8px;font:inherit;font-weight:500;cursor:pointer">Use this back on every card</button></sc-if>
+</div>
+<div style="flex:none;display:flex;align-items:center;gap:8px;padding:12px 16px 16px;background:#141922;border-top:1px solid #2c3547">
+<button aria-label="Fewer copies" onClick="{{less}}" style="width:44px;height:52px;background:#1f2633;color:#e8ecf4;border:1px solid #55617a;border-radius:8px;font-size:20px;cursor:pointer">−</button><span style="min-width:64px;text-align:center;font-size:14px">{{qtyText}}</span><button aria-label="More copies" onClick="{{more}}" style="width:44px;height:52px;background:#1f2633;color:#e8ecf4;border:1px solid #55617a;border-radius:8px;font-size:20px;cursor:pointer">+</button>
+<button onClick="{{forward}}" style="flex:1;min-height:52px;background:#6a48f5;color:#fff;border:0;border-radius:10px;font:inherit;font-size:17px;font-weight:600;cursor:pointer">{{forwardText}}</button>
+</div>
+</sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{print}}" hint-placeholder-val="{{false}}">
+<section aria-label="Print" style="position:absolute;inset:0;background:#181e29;display:flex;flex-direction:column">
+<div style="height:60px;flex:none;display:flex;align-items:center;padding:0 8px"><button aria-label="Close print" onClick="{{close}}" style="width:44px;height:44px;border:0;background:transparent;color:#e8ecf4;font-size:24px;cursor:pointer">×</button><span style="flex:1;text-align:center;font-weight:600;font-size:17px">{{stepTitle}}</span><span style="width:44px;text-align:center;font-size:14px;color:#a3adc2">{{stepText}}</span></div>
+<div aria-hidden="true" style="flex:none;display:flex;gap:6px;padding:0 16px 12px"><span style="flex:1;height:4px;border-radius:2px;background:#8f7bff"></span><span style="flex:1;height:4px;border-radius:2px;background:{{bar2}}"></span><span style="flex:1;height:4px;border-radius:2px;background:{{bar3}}"></span></div>
+<sc-if value="{{notLast}}" hint-placeholder-val="{{true}}">
+<div style="flex:none;height:248px;background:#10141c;border-top:1px solid #2c3547;border-bottom:1px solid #2c3547;display:flex;align-items:center;justify-content:center;gap:18px">
+<sc-for list="{{heroPages}}" as="p" hint-placeholder-count="2"><div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="position:relative;width:{{p.w}}px;height:156px;background:#fff;border-radius:2px"><sc-for list="{{p.rects}}" as="q" hint-placeholder-count="8"><span style="position:absolute;left:{{q.x}}%;top:{{q.y}}%;width:{{q.w}}%;height:{{q.h}}%;background:{{q.bg}};border-radius:2px;box-sizing:border-box;border:1px solid #8c95a6"></span></sc-for></div><span style="font-size:13px;color:#a3adc2">{{p.name}}</span></div></sc-for>
+<div style="display:flex;flex-direction:column;width:84px"><span style="font-size:44px;font-weight:700;line-height:1;color:#b9acff">{{sheets}}</span><span style="font-size:14px;color:#e8ecf4">{{sheetWord}}</span></div>
+</div>
+</sc-if>
+<sc-if value="{{step1}}" hint-placeholder-val="{{true}}">
+<div style="flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:16px">
+<sc-for list="{{ways}}" as="y" hint-placeholder-count="3"><button aria-pressed="{{y.on}}" disabled="{{y.machine}}" onClick="{{y.pick}}" style="opacity:{{y.dim}};flex:none;min-height:104px;display:flex;align-items:center;gap:14px;text-align:left;padding:10px 14px;border:2px solid {{y.line}};border-radius:12px;background:#1f2633;color:#e8ecf4;font:inherit;cursor:pointer">
+<span style="width:56px;flex:none;color:#b9acff"><sc-if value="{{y.glue}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="14" width="18" height="26" rx="2"></rect><rect x="36" y="14" width="18" height="26" rx="2" stroke-dasharray="4 3"></rect><path d="M24 27h8M28 23v8" stroke-linecap="round"></path></svg></sc-if><sc-if value="{{y.hand}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="16" cy="42" r="6"></circle><circle cx="38" cy="42" r="6"></circle><path d="M20 37 38 9M34 37 16 9"></path></svg></sc-if><sc-if value="{{y.machine}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="16" width="48" height="18" rx="4"></rect><path d="M14 34v14h28V34M24 16v11l4 4 4-4V16"></path></svg></sc-if></span>
+<span style="display:flex;flex-direction:column;gap:3px"><span style="font-size:17px;font-weight:600">{{y.name}}</span><span style="font-size:14px;color:#a3adc2">{{y.sub}}</span></span></button></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{step2}}" hint-placeholder-val="{{false}}">
+<div style="flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding:16px">
+<div style="display:flex;gap:8px"><button aria-pressed="{{isLetter}}" onClick="{{letter}}" style="flex:1;min-height:48px;border:2px solid {{letterLine}};border-radius:10px;background:#1f2633;color:#e8ecf4;font:inherit;font-weight:600;cursor:pointer">Letter paper</button><button aria-pressed="{{isA4}}" onClick="{{a4}}" style="flex:1;min-height:48px;border:2px solid {{a4Line}};border-radius:10px;background:#1f2633;color:#e8ecf4;font:inherit;font-weight:600;cursor:pointer">A4 paper</button></div>
+<span style="font-weight:600">Set these in your print window</span>
+<div style="display:flex;flex-direction:column;border:1px solid #2c3547;border-radius:12px;background:#1f2633;padding:0 14px"><div style="min-height:50px;display:flex;align-items:center;justify-content:space-between"><span style="color:#a3adc2">Scale</span><span style="font-weight:600">100% or Actual size</span></div><div style="min-height:50px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid #2c3547"><span style="color:#a3adc2">Two-sided</span><span style="font-weight:600">{{twoSided}}</span></div></div>
+<sc-if value="{{duplex}}" hint-placeholder-val="{{false}}"><div style="display:flex;align-items:center;gap:12px;border:1px solid #2c3547;border-radius:12px;padding:12px 14px"><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-weight:600">Fronts and backs not lined up?</span><span style="font-size:14px;color:#a3adc2">Most printers are fine for hand cutting.</span></span><button style="min-height:44px;padding:0 14px;background:transparent;color:#b9acff;border:1px solid #8f7bff;border-radius:8px;font:inherit;font-weight:600;cursor:pointer">Align</button></div></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{step3}}" hint-placeholder-val="{{false}}">
+<div style="flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding:4px 16px 16px;overflow-y:auto">
+<div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:44px;font-weight:700;line-height:1;color:#b9acff">{{sheets}}</span><span style="font-size:17px">{{sheetLong}}</span></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{allPages}}" as="p" hint-placeholder-count="13"><div style="display:flex;flex-direction:column;align-items:center;gap:3px"><div style="position:relative;width:{{mini}}px;height:{{miniH}}px;background:#fff;border-radius:2px"><sc-for list="{{p.rects}}" as="q" hint-placeholder-count="8"><span style="position:absolute;left:{{q.x}}%;top:{{q.y}}%;width:{{q.w}}%;height:{{q.h}}%;background:{{q.bg}};border-radius:1px"></span></sc-for></div><span style="font-size:12px;color:#a3adc2">{{p.n}}</span></div></sc-for></div>
+<div style="display:flex;gap:18px;font-size:14px;color:#a3adc2"><span style="display:flex;align-items:center;gap:7px"><span style="width:14px;height:14px;border-radius:3px;background:#a5b2c8"></span>Fronts</span><span style="display:flex;align-items:center;gap:7px"><span style="width:14px;height:14px;border-radius:3px;background:#4b35a8"></span>Backs</span></div>
+<sc-if value="{{hasMissing}}" hint-placeholder-val="{{false}}"><div style="border:1px solid #8a6a1d;background:#2b2415;color:#ffd978;border-radius:10px;padding:12px 14px">{{missingText}}</div></sc-if>
+</div>
+</sc-if>
+<div style="flex:none;display:flex;gap:10px;padding:12px 16px 16px;background:#141922;border-top:1px solid #2c3547"><sc-if value="{{notFirst}}" hint-placeholder-val="{{false}}"><button onClick="{{stepBack}}" style="min-height:52px;padding:0 22px;background:transparent;color:#e8ecf4;border:1px solid #55617a;border-radius:10px;font:inherit;font-size:16px;cursor:pointer">Back</button></sc-if><button onClick="{{stepNext}}" style="flex:1;min-height:52px;background:#6a48f5;color:#fff;border:0;border-radius:10px;font:inherit;font-size:17px;font-weight:600;cursor:pointer">{{nextText}}</button></div>
+</section>
+</sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"screen":{"editor":"enum","options":["new","mixed","deck","backs","menu","settings","edit","crop","print1","print2","print3","starter"],"default":"new"},"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
-renderVals() { return {}; }
+  constructor(props) {
+    super(props);
+    this.state = this.start((props && props.screen) || 'new');
+  }
+  full() {
+    const out = [];
+    for (const s of ['♠', '♥', '♣', '♦']) for (const r of ['A','2','3','4','5','6','7','8','9','10','J','Q','K']) out.push({ r, s: s + '\uFE0E', front: 'face', back: 'lattice', qty: 1 });
+    return out;
+  }
+  blank() { return { r: '', s: '', front: null, back: null, qty: 1 }; }
+  start(k) {
+    const b = { cards: this.full(), side: 'front', panel: null, step: 1, way: 'hand', paper: 'LETTER', size: 'Poker', i: 0, edSide: 'front', zoom: 1.2, name: 'Classic deck', design: 'Lattice', pal: 0, border: true, jokers: false };
+    if (k === 'starter') { b.panel = 'starter'; b.cards = [this.blank()]; b.name = 'Untitled deck'; }
+    if (k === 'new' || k === 'edit' || k === 'crop') { b.cards = [this.blank()]; b.name = 'Untitled deck'; }
+    if (k === 'mixed') { b.name = 'Forest game'; b.cards = [1,1,1,1,1,0,1,0,0].map((f, n) => ({ ...this.blank(), front: f ? 'pic' : null, back: n < 7 ? 'lattice' : null })); }
+    if (k === 'backs') b.side = 'back';
+    if (k === 'menu') b.panel = 'menu';
+    if (k === 'settings') b.panel = 'settings';
+    if (k === 'edit' || k === 'crop') b.panel = 'editor';
+    if (k === 'crop') b.cards[0].front = 'pic';
+    if (k.indexOf('print') === 0) { b.panel = 'print'; b.step = Number(k.slice(5)); }
+    return b;
+  }
+  palettes() { return [['#17243a', '#d8b15a', 'Navy and gold'], ['#8b2332', '#f5e8ca', 'Crimson and cream'], ['#244c3a', '#d9c49a', 'Forest and sand'], ['#303238', '#c4c7cc', 'Charcoal and silver'], ['#53334f', '#e5b9c9', 'Plum and rose'], ['#176b70', '#f2ead8', 'Teal and ivory']]; }
+  weave(design, pal, step) {
+    const [a, b] = this.palettes()[pal];
+    if (design === 'Stripes') return 'repeating-linear-gradient(90deg,' + b + ' 0 ' + step / 2 + 'px,' + a + ' ' + step / 2 + 'px ' + step + 'px)';
+    if (design === 'Dots') return 'radial-gradient(circle,' + b + ' 0 ' + step / 6 + 'px,transparent ' + step / 5 + 'px) 0 0/' + step + 'px ' + step + 'px,' + a;
+    return 'repeating-linear-gradient(45deg,' + b + ' 0 1px,transparent 1px ' + step + 'px),repeating-linear-gradient(-45deg,' + b + ' 0 1px,transparent 1px ' + step + 'px),' + a;
+  }
+  look(c, side, w) {
+    const v = side === 'front' ? c.front : c.back;
+    const o = { r: c.r, s: c.s, face: v === 'face', pic: v === 'pic', empty: !v, has: !!v, corners: !v && side === 'front', inner: !v && side === 'back', border: '1px solid #55617a', bg: '#f6f4ee', fg: /[♥♦]/.test(c.s) ? '#b3202c' : '#14171f' };
+    if (!v) { o.bg = '#1b2130'; o.fg = 'rgba(185,172,255,.55)'; o.border = (w > 100 ? 3 : 2) + 'px solid rgba(185,172,255,.55)'; }
+    if (v === 'lattice') { const m = this.state.made || { design: 'Lattice', pal: 0, border: true }; o.bg = this.weave(m.design, m.pal, w > 100 ? 14 : 8); o.border = m.border ? (w > 100 ? 8 : 3) + 'px solid #f6f4ee' : '0 solid #f6f4ee'; }
+    if (v === 'plain') o.bg = '#3f8f7b';
+    return o;
+  }
+  pagesFor(way, n) {
+    const a4 = this.state.paper === 'A4', W = a4 ? 595 : 612, H = a4 ? 842 : 792, F = '#a5b2c8', B = '#4b35a8';
+    const slot = way === 'glue' ? { c: 2, r: 4, w: 252, h: 180, g: 14 } : { c: 2, r: 2, w: 180, h: 252, g: 18 };
+    const per = slot.c * slot.r, x0 = (W - slot.c * slot.w - (slot.c - 1) * slot.g) / 2, y0 = (H - slot.r * slot.h - (slot.r - 1) * slot.g) / 2;
+    const page = (kinds, mirror) => kinds.map((k, i) => { let c = i % slot.c; if (mirror) c = slot.c - 1 - c; return { x: (x0 + c * (slot.w + slot.g)) / W * 100, y: (y0 + Math.floor(i / slot.c) * (slot.h + slot.g)) / H * 100, w: slot.w / W * 100, h: slot.h / H * 100, bg: k ? B : F }; });
+    const out = [];
+    if (way === 'glue') { const all = Array(n).fill(0).concat(Array(n).fill(1)); for (let i = 0; i < all.length; i += per) { const k = all.slice(i, i + per); out.push({ rects: page(k), name: k.every((v) => !v) ? 'Fronts' : k.every((v) => v) ? 'Backs' : 'Front and back' }); } }
+    else for (let i = 0; i < n; i += per) { const m = Math.min(per, n - i); out.push({ rects: page(Array(m).fill(0)), name: 'Front side' }); out.push({ rects: page(Array(m).fill(1), true), name: 'Back side' }); }
+    return { pages: out, sheets: way === 'glue' ? out.length : out.length / 2, ratio: W / H };
+  }
+  renderVals() {
+    const st = this.state, set = (o) => () => this.setState(o), n = st.cards.length, pl = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
+    const fits = (c) => { const g = c > 4 ? 6 : 12; return Math.ceil((n + 1) / c) * (Math.floor((358 - g * (c - 1)) / c) * 1.4 + g) <= 590; };
+    const cols = [2, 3, 4, 5, 6, 7].find(fits) || 7, gap = cols > 4 ? 6 : 12, tw = Math.floor((358 - gap * (cols - 1)) / cols), th = Math.round(tw * 1.4);
+    const ready = st.cards.filter((c) => c.front), copies = ready.reduce((a, c) => a + c.qty, 0), missing = n - ready.length;
+    const lay = this.pagesFor(st.way, copies), i = Math.min(st.i, n - 1), cur = st.cards[i], on = '#8f7bff', off = '#2c3547';
+    const patch = (o) => this.setState((s) => ({ cards: s.cards.map((c, k) => (k === i ? { ...c, ...o } : c)) }));
+    const key = st.edSide, isF = key === 'front', sheetsFor = (w) => this.pagesFor(w, copies).sheets;
+    const hero = lay.pages.length > 1 ? [lay.pages[0], st.way === 'glue' ? lay.pages[lay.pages.length - 1] : lay.pages[1]] : lay.pages;
+    const mini = st.way === 'glue' ? 62 : 44, sizes = { Poker: [180, 252, '63.5 by 88.9 mm'], Bridge: [162, 252, '57.2 by 88.9 mm'], Mini: [126, 180, '44.5 by 63.5 mm'], Tarot: [198, 342, '69.9 by 120.7 mm'] };
+    const way = (id, name, unit) => ({ name, dim: id === 'machine' ? 0.62 : 1, sub: id === 'machine' ? unit : copies ? pl(sheetsFor(id), 'sheet') + '. ' + unit : unit, on: st.way === id, line: st.way === id ? on : off, glue: id === 'glue', hand: id === 'hand', machine: id === 'machine', pick: set({ way: id }) });
+    return {
+      deckName: st.name, countText: pl(n, 'card'), openMenu: set({ panel: 'menu' }), openSettings: set({ panel: 'settings' }), openPrint: set({ panel: 'print', step: 1 }), close: set({ panel: null }),
+      frontsOn: st.side === 'front', backsOn: st.side === 'back', showFronts: set({ side: 'front' }), showBacks: set({ side: 'back' }),
+      fBg: st.side === 'front' ? '#2f3850' : 'transparent', fFg: st.side === 'front' ? '#fff' : '#a3adc2', bBg: st.side === 'back' ? '#2f3850' : 'transparent', bFg: st.side === 'back' ? '#fff' : '#a3adc2',
+      tiles: st.cards.map((c, k) => { const o = this.look(c, st.side, tw); return { ...o, fr: Math.round(tw * (c.r === 'JKR' ? 0.32 : 0.42)), label: 'Card ' + (k + 1) + ', ' + st.side + (o.empty ? ', empty' : ''), open: set({ panel: 'editor', i: k, edSide: st.side }) }; }),
+      tw, th, gap, tr: Math.max(4, Math.round(tw * 0.07)), big: cols < 5, isNew: n === 1 && !cur.front && !cur.back, mainJustify: n < 4 ? 'center' : 'flex-start',
+      fsSuit: Math.round(tw * 0.46), fsQ: Math.round(tw * 0.58), fsq: Math.max(9, Math.round(tw * 0.17)),
+      addCard: () => this.setState((s) => ({ cards: s.cards.concat([this.blank()]), i: s.cards.length, panel: 'editor', edSide: 'front' })),
+      openStarter: set({ panel: 'starter' }), starter: st.panel === 'starter', prevBg: this.weave(st.design, st.pal, 14), prevBorder: st.border ? '9px solid #f6f4ee' : '0 solid #f6f4ee',
+      designs: ['Lattice', 'Stripes', 'Dots'].map((d) => ({ name: d, bg: this.weave(d, st.pal, 8), on: st.design === d, line: st.design === d ? on : off, pick: set({ design: d }) })),
+      palettes: this.palettes().map((p, k) => ({ a: p[0], b: p[1], label: p[2], on: st.pal === k, line: st.pal === k ? '#b9acff' : '#2c3547', pick: set({ pal: k }) })),
+      border: st.border, jokers: st.jokers, flipBorder: set({ border: !st.border }), flipJokers: set({ jokers: !st.jokers }), borderLine: st.border ? on : off, jokerLine: st.jokers ? on : off, makeText: st.jokers ? 'Make 54 cards' : 'Make 52 cards',
+      make52: set({ made: { design: st.design, pal: st.pal, border: st.border }, cards: this.full().concat(st.jokers ? [1, 2].map(() => ({ r: 'JKR', s: '★', front: 'face', back: 'lattice', qty: 1 })) : []), name: 'Classic deck', panel: null, side: 'front', i: 0 }), makeNew: set({ cards: [this.blank()], name: 'Untitled deck', panel: null, side: 'front', i: 0 }),
+      footA: copies ? pl(lay.sheets, 'sheet') + ' of paper' : 'Nothing to print yet', footB: missing ? (missing === 1 ? '1 card needs a front' : missing + ' cards need a front') : 'Ready to print', footColor: missing ? '#ffd978' : '#7ee2a8',
+      cantPrint: !copies, printBg: copies ? '#6a48f5' : '#232b3b', printFg: copies ? '#fff' : '#a3adc2',
+      menu: st.panel === 'menu', settings: st.panel === 'settings', editor: st.panel === 'editor', print: st.panel === 'print',
+      sizes: Object.keys(sizes).map((k) => ({ name: k, w: sizes[k][0] / 5, h: sizes[k][1] / 5, on: st.size === k, line: st.size === k ? on : off, pick: set({ size: k }) })), sizeText: sizes[st.size][2],
+      isLetter: st.paper === 'LETTER', isA4: st.paper === 'A4', letter: set({ paper: 'LETTER' }), a4: set({ paper: 'A4' }), letterLine: st.paper === 'LETTER' ? on : off, a4Line: st.paper === 'A4' ? on : off,
+      edTitle: 'Card ' + (i + 1) + ' of ' + n, prev: set({ i: Math.max(0, i - 1) }), next: set({ i: Math.min(n - 1, i + 1) }), edFront: isF, edBack: !isF, goFront: set({ edSide: 'front' }), goBack: set({ edSide: 'back' }),
+      edFLine: isF ? on : off, edBLine: isF ? off : on, edFState: cur.front ? 'done' : 'empty', edBState: cur.back ? 'done' : 'empty', edFCol: cur.front ? '#7ee2a8' : '#a3adc2', edBCol: cur.back ? '#7ee2a8' : '#a3adc2',
+      ed: this.look(cur, key, 250), zoom: st.zoom, setZoom: (e) => this.setState({ zoom: Number(e.target.value) }), fill: set({ zoom: 1 }),
+      choose: () => patch({ [key]: isF ? 'pic' : 'lattice' }), plain: () => patch({ [key]: 'plain' }), clear: () => patch({ [key]: null }), chooseText: isF ? 'Choose front picture' : 'Choose back picture',
+      offerAll: !isF && n > 1, backAll: () => this.setState((s) => ({ cards: s.cards.map((c) => ({ ...c, back: cur.back })) })),
+      qtyText: cur.qty === 1 ? '1 copy' : cur.qty + ' copies', less: () => patch({ qty: Math.max(1, cur.qty - 1) }), more: () => patch({ qty: cur.qty + 1 }),
+      forwardText: isF ? 'Next: back' : 'Done', forward: isF ? set({ edSide: 'back' }) : set({ panel: null }),
+      step1: st.step === 1, step2: st.step === 2, step3: st.step === 3, notLast: st.step < 3, notFirst: st.step > 1, stepText: st.step + ' of 3', stepTitle: ['How will you cut?', 'Get your printer ready', 'Your pages'][st.step - 1],
+      bar2: st.step > 1 ? on : off, bar3: st.step > 2 ? on : off, stepBack: set({ step: st.step - 1 }), stepNext: st.step < 3 ? set({ step: st.step + 1 }) : set({ panel: null }), nextText: st.step < 3 ? 'Next' : 'Download PDF',
+      ways: [way('hand', 'Print two sides, cut by hand', '4 cards on each'), way('glue', 'Print one side, cut and glue', '4 cards on each, front and back'), way('machine', 'Cut with a machine', 'Coming later')],
+      heroPages: hero.map((p) => ({ ...p, w: Math.round(156 * lay.ratio) })), sheets: lay.sheets, sheetWord: (lay.sheets === 1 ? 'sheet' : 'sheets') + ' of paper', sheetLong: (lay.sheets === 1 ? 'sheet' : 'sheets') + ' for ' + pl(copies, 'card'),
+      duplex: st.way !== 'glue', twoSided: st.way === 'glue' ? 'Off' : 'On, flip on long edge', allPages: lay.pages.map((p, k) => ({ ...p, n: k + 1 })), mini, miniH: Math.round(mini / lay.ratio),
+      hasMissing: missing > 0, missingText: (missing === 1 ? '1 card has' : missing + ' cards have') + ' no front and will not print.'
+    };
+  }
 }
 </script>
 </body>
