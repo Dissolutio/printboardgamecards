@@ -119,12 +119,17 @@ function App() {
       | 'undo.toast.starterDeckCreated',
     params?: { count: number },
   ) => {
+    clearUndoToast()
     setToastMessage(translate(key, params))
-    if (toastTimer.current !== undefined) window.clearTimeout(toastTimer.current)
     toastTimer.current = window.setTimeout(() => {
       setToastMessage(undefined)
       toastTimer.current = undefined
     }, 8000)
+  }
+  function clearUndoToast() {
+    setToastMessage(undefined)
+    if (toastTimer.current !== undefined) window.clearTimeout(toastTimer.current)
+    toastTimer.current = undefined
   }
   const initialHistorySettings: HistorySettings = {
     presetName,
@@ -162,6 +167,7 @@ function App() {
       projectOperationInProgress.current ||
       presetInProgress.current ||
       isExporting,
+    onHistoryRestore: clearUndoToast,
     showUndoToast,
   })
   const {
@@ -198,9 +204,7 @@ function App() {
   }
 
   function undoFromToast() {
-    setToastMessage(undefined)
-    if (toastTimer.current !== undefined) window.clearTimeout(toastTimer.current)
-    toastTimer.current = undefined
+    clearUndoToast()
     cardState.undo()
   }
 
