@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { createTranslator } from '../i18n/messages.ts'
 import { en } from '../i18n/en.ts'
+import {
+  invokeDeckMenuAction,
+  type DeckMenuAction,
+  type DeckMenuHandlers,
+} from './deckMenuActions.ts'
 
 const translate = createTranslator(en, 'en')
 
@@ -42,21 +47,35 @@ export default function DeckMenu({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       event.preventDefault()
-      setOpen(false)
-      menuButtonRef.current?.focus()
+      closeMenu()
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [open])
 
   function closeFromOutside() {
+    closeMenu()
+  }
+
+  function closeMenu() {
     setOpen(false)
     menuButtonRef.current?.focus()
   }
 
-  function run(action: () => void) {
+  const handlers: DeckMenuHandlers = {
+    newDeck: onNewDeck,
+    starterDeck: onStarterDeck,
+    openProject: onOpenProject,
+    saveProject: onSaveProject,
+    redo: onRedo,
+    alignPrinter: onAlignPrinter,
+    adjustPdf: onAdjustPdf,
+    help: onHelp,
+  }
+
+  function run(action: DeckMenuAction) {
     setOpen(false)
-    action()
+    invokeDeckMenuAction(action, handlers)
   }
 
   return (
@@ -97,28 +116,28 @@ export default function DeckMenu({
                 aria-label={translate('deck.menu.close')}
                 className="btn btn-ghost h-11 min-h-11 w-11 p-0 text-2xl"
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={closeMenu}
               >
                 ×
               </button>
             </div>
-            <button className="btn btn-ghost min-h-12 justify-start text-base" type="button" onClick={() => run(onNewDeck)}>
+            <button className="btn btn-ghost min-h-12 justify-start text-base font-normal" type="button" onClick={() => run('newDeck')}>
               {translate('deck.menu.newDeck')}
             </button>
-            <button className="btn btn-ghost min-h-12 justify-start text-base" type="button" disabled={disabled} onClick={() => run(onStarterDeck)}>
+            <button className="btn btn-ghost min-h-12 justify-start text-base font-normal" type="button" disabled={disabled} onClick={() => run('starterDeck')}>
               {translate('deck.menu.starterDeck')}
             </button>
-            <button className="btn btn-ghost min-h-12 justify-start text-base" type="button" disabled={disabled} onClick={() => run(onOpenProject)}>
+            <button className="btn btn-ghost min-h-12 justify-start text-base font-normal" type="button" disabled={disabled} onClick={() => run('openProject')}>
               {translate('deck.menu.openProject')}
             </button>
-            <button className="btn btn-ghost min-h-12 justify-start text-base" type="button" disabled={disabled} onClick={() => run(onSaveProject)}>
+            <button className="btn btn-ghost min-h-12 justify-start text-base font-normal" type="button" disabled={disabled} onClick={() => run('saveProject')}>
               {translate('deck.menu.saveProject')}
             </button>
             <button
-              className="btn btn-ghost min-h-12 justify-start text-base min-[700px]:hidden"
+              className="btn btn-ghost min-h-12 justify-start text-base font-normal min-[700px]:hidden"
               type="button"
               disabled={historyDisabled || !canRedo}
-              onClick={() => run(onRedo)}
+              onClick={() => run('redo')}
             >
               {translate('redo.button')}
             </button>
@@ -126,13 +145,13 @@ export default function DeckMenu({
             <span className="px-3 py-2 font-semibold">
               {translate('deck.menu.printerTools')}
             </span>
-            <button className="btn btn-ghost min-h-12 justify-start text-base" type="button" disabled={disabled} onClick={() => run(onAlignPrinter)}>
+            <button className="btn btn-ghost min-h-12 justify-start text-base font-normal" type="button" disabled={disabled} onClick={() => run('alignPrinter')}>
               {translate('deck.menu.alignPrinter')}
             </button>
-            <button className="btn btn-ghost min-h-12 justify-start text-base" type="button" onClick={() => run(onAdjustPdf)}>
+            <button className="btn btn-ghost min-h-12 justify-start text-base font-normal" type="button" onClick={() => run('adjustPdf')}>
               {translate('deck.menu.adjustPdf')}
             </button>
-            <button className="btn btn-ghost min-h-12 justify-start text-base" type="button" onClick={() => run(onHelp)}>
+            <button className="btn btn-ghost min-h-12 justify-start text-base font-normal" type="button" onClick={() => run('help')}>
               {translate('deck.menu.help')}
             </button>
             <span className="mt-auto px-3 py-4 text-sm text-[#a3adc2]">

@@ -38,12 +38,12 @@ function SideSwitch({
   onChange: (side: CardSide) => void
 }) {
   return (
-    <div className="flex shrink-0 rounded-[10px] border border-[#2c3547] bg-[#181e29] p-[3px]">
+    <div className="flex w-full shrink-0 rounded-[10px] border border-[#2c3547] bg-[#181e29] p-[3px] min-[700px]:w-auto">
       {(['front', 'back'] as const).map((value) => (
         <button
           key={value}
           aria-pressed={side === value}
-          className={`min-h-11 min-w-20 rounded-lg px-4 font-semibold ${
+          className={`min-h-11 min-w-20 flex-1 rounded-lg px-4 font-semibold min-[700px]:flex-none ${
             side === value ? 'bg-[#30374f] text-[#e8ecf4]' : 'bg-transparent text-[#a3adc2]'
           }`}
           type="button"
@@ -84,7 +84,7 @@ export default function DeckHeader({
   }
 
   return (
-    <header className="z-20 flex h-[60px] shrink-0 items-center gap-1 border-b border-[#2c3547] bg-[#10141c] px-2">
+    <header className="relative z-20 flex h-[60px] shrink-0 items-center gap-1 border-b border-[#2c3547] bg-[#10141c] px-2">
       <DeckMenu
         disabled={disabled}
         canRedo={canRedo}
@@ -98,7 +98,7 @@ export default function DeckHeader({
         onAdjustPdf={onAdjustPdf}
         onHelp={onHelp}
       />
-      <div className="flex min-w-0 flex-1 flex-col pl-1">
+      <div className="flex min-w-0 flex-1 flex-col pl-1 min-[1000px]:w-[320px] min-[1000px]:flex-none">
         <label className="sr-only" htmlFor="deck-name">
           {translate('deck.header.projectName')}
         </label>
@@ -114,12 +114,13 @@ export default function DeckHeader({
           {translate('deck.header.count', { count: cardCount })}
         </span>
       </div>
-      <div className="hidden min-[700px]:block">
+      <div className="hidden min-[700px]:block min-[1000px]:absolute min-[1000px]:left-1/2 min-[1000px]:top-1/2 min-[1000px]:-translate-x-1/2 min-[1000px]:-translate-y-1/2">
         <SideSwitch side={side} onChange={onSideChange} />
       </div>
+      <div className="hidden min-[1000px]:block min-[1000px]:flex-1" />
       <button
         aria-label={translate('undo.button')}
-        className="btn btn-ghost h-11 min-h-11 w-11 shrink-0 p-0"
+        className="btn btn-ghost h-11 min-h-11 w-11 shrink-0 p-0 min-[700px]:ml-auto min-[1000px]:ml-0"
         type="button"
         disabled={historyDisabled || !canUndo}
         onClick={onUndo}
@@ -158,6 +159,9 @@ export default function DeckHeader({
         disabled={sheets === 0 || disabled}
         onClick={onOpenPrint}
       >
+        <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+          <path d="M5 7V2h10v5M5 14H2.5V7h15v7H15M5 11.5h10V18H5z" />
+        </svg>
         {translate('deck.print.button', { count: sheets })}
       </button>
     </header>

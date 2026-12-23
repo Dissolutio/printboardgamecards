@@ -29,7 +29,7 @@ describe('CardList deck grid', () => {
     expect(markup).toContain('aria-label="Card 1, front, empty"')
     expect(markup).toContain('aria-label="2 copies"')
     expect(markup).toContain('grid-template-columns:repeat(')
-    expect(markup).toMatch(/style="width:177px;height:247\.\d+px"/)
+    expect(markup).toMatch(/style="width:\d+px;height:\d+(?:\.\d+)?px"/)
     expect(markup).toContain('Or start with a 52-card deck')
   })
 

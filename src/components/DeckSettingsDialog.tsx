@@ -63,8 +63,9 @@ export default function DeckSettingsDialog({
           <div className="grid grid-cols-4 gap-2">
             {(Object.keys(CARD_PRESETS) as PresetName[]).map((name) => {
               const preset = CARD_PRESETS[name]
-              const thumbnailHeight = Math.min(54, 54 * (preset.height / preset.width) / 1.4)
-              const thumbnailWidth = thumbnailHeight * (preset.width / preset.height)
+              const thumbnailScale = 50 / CARD_PRESETS.POKER.height
+              const thumbnailHeight = preset.height * thumbnailScale
+              const thumbnailWidth = preset.width * thumbnailScale
               return (
                 <button
                   key={name}

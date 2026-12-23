@@ -26,7 +26,7 @@ export default function EmptyFace({ side }: { side: CardSide }) {
             x="50"
             y="91"
             fill="rgba(185,172,255,.55)"
-            fontSize="76"
+            fontSize="60"
             fontWeight="600"
             textAnchor="middle"
           >

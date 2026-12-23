@@ -9,7 +9,7 @@ import type { Card, CardSide } from '../types.ts'
 import CardFace from './CardFace.tsx'
 
 const translate = createTranslator(en, 'en')
-const GRID_GAP = 4
+const GRID_GAP = 6
 
 type CardListProps = {
   cards: Card[]
@@ -43,12 +43,14 @@ export default function CardList({
   const gridAreaRef = useRef<HTMLDivElement>(null)
   const [area, setArea] = useState({ width: 358, height: 600 })
   const blankDeck = isBlankDeck(cards)
+  const compactDeck = cards.length > 1 && cards.length <= 9
+  const gap = blankDeck || compactDeck ? 12 : GRID_GAP
   const grid = calculateDeckGrid({
     tileCount: cards.length + 1,
     width: area.width,
     height: blankDeck ? Math.max(0, area.height - 116) : area.height,
     aspectRatio: cardSize.width / cardSize.height,
-    gap: GRID_GAP,
+    gap,
   })
   const locale = new Intl.NumberFormat().resolvedOptions().locale
   const tileWidth = `${grid.tileWidth}px`
@@ -84,87 +86,93 @@ export default function CardList({
   return (
     <section
       ref={gridAreaRef}
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3"
+      className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3 min-[700px]:max-h-[720px] ${
+        compactDeck ? 'max-[699px]:max-h-[45vh]' : ''
+      }`}
       aria-label={translate('deck.grid.label')}
     >
-      <div
-        className={`grid w-fit self-center ${blankDeck ? 'my-auto' : 'content-start'}`}
-        style={{
-          gridTemplateColumns: `repeat(${grid.columns}, ${tileWidth})`,
-          gap: `${GRID_GAP}px`,
-        }}
-      >
-        {cards.map((card, index) => {
-          const hasImage =
-            side === 'front'
-              ? Boolean(card.frontSrc || card.frontProcessedSrc)
-              : Boolean(card.backSrc || card.backProcessedSrc)
-          const isEmpty = !hasImage && !hasBackground(card, side)
-          const labelKey = isEmpty
-            ? `deck.tile.${side}.empty`
-            : hasBackground(card, side)
-              ? `deck.tile.${side}.color`
-              : `deck.tile.${side}.picture`
-          const label = translate(labelKey, { number: index + 1 })
-
-          return (
-            <button
-              key={card.id}
-              aria-label={label}
-              className="relative min-w-0 overflow-hidden rounded-[5px] border border-[#2c3547] bg-[#1b2130] p-0 text-left"
-              type="button"
-              disabled={disabled}
-              style={{ width: tileWidth, height: tileHeight }}
-              onClick={() => onSelect(card.id, side)}
-            >
-              <CardFace
-                card={card}
-                side={side}
-                cardSize={cardSize}
-                showBleedRing={card.bleedMode === 'COLOR'}
-                className="h-full w-full"
-                alt={label}
-              />
-              {card.quantity > 1 && (
-                <span
-                  aria-label={translate('card.copyCount.output', {
-                    count: card.quantity,
-                  })}
-                  className="absolute right-1 top-1 rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-content"
-                >
-                  {formatNumber(card.quantity, locale)}
-                </span>
-              )}
-            </button>
-          )
-        })}
-        <button
-          aria-label={translate('deck.addCard')}
-          className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-[5px] border-2 border-dashed border-[#55617a] bg-transparent p-1 text-center text-sm text-[#a3adc2]"
-          type="button"
-          disabled={disabled}
-          style={{ width: tileWidth, height: tileHeight }}
-          onClick={onAdd}
+      <div className={`flex flex-col ${blankDeck ? 'my-auto' : ''}`}>
+        <div
+          className="grid w-fit self-center"
+          style={{
+            gridTemplateColumns: `repeat(${grid.columns}, ${tileWidth})`,
+            gap: `${gap}px`,
+          }}
         >
-          <span aria-hidden="true" className="text-2xl leading-none">+</span>
-          <span>{translate('deck.addCard')}</span>
-        </button>
-      </div>
-      {blankDeck && (
-        <div className="mx-auto mt-5 flex flex-col items-center gap-3 text-center">
-          <span className="text-base font-semibold">
-            {translate('deck.empty.prompt')}
-          </span>
+          {cards.map((card, index) => {
+            const hasImage =
+              side === 'front'
+                ? Boolean(card.frontSrc || card.frontProcessedSrc)
+                : Boolean(card.backSrc || card.backProcessedSrc)
+            const isEmpty = !hasImage && !hasBackground(card, side)
+            const labelKey = isEmpty
+              ? `deck.tile.${side}.empty`
+              : hasBackground(card, side)
+                ? `deck.tile.${side}.color`
+                : `deck.tile.${side}.picture`
+            const label = translate(labelKey, { number: index + 1 })
+
+            return (
+              <button
+                key={card.id}
+                aria-label={label}
+                className={`relative min-w-0 overflow-hidden rounded-[5px] bg-[#1b2130] p-0 text-left ${
+                  isEmpty ? 'border-0' : 'border border-[#2c3547]'
+                }`}
+                type="button"
+                disabled={disabled}
+                style={{ width: tileWidth, height: tileHeight }}
+                onClick={() => onSelect(card.id, side)}
+              >
+                <CardFace
+                  card={card}
+                  side={side}
+                  cardSize={cardSize}
+                  showBleedRing={card.bleedMode === 'COLOR'}
+                  className="h-full w-full"
+                  alt={label}
+                />
+                {card.quantity > 1 && (
+                  <span
+                    aria-label={translate('card.copyCount.output', {
+                      count: card.quantity,
+                    })}
+                    className="absolute right-1 top-1 rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-content"
+                  >
+                    {formatNumber(card.quantity, locale)}
+                  </span>
+                )}
+              </button>
+            )
+          })}
           <button
-            className="btn btn-outline min-h-11 border-[#55617a] px-4 text-[#b9acff]"
+            aria-label={translate('deck.addCard')}
+            className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-[5px] border-2 border-dashed border-[#55617a] bg-transparent p-1 text-center text-sm text-[#a3adc2]"
             type="button"
             disabled={disabled}
-            onClick={onStartStarterDeck}
+            style={{ width: tileWidth, height: tileHeight }}
+            onClick={onAdd}
           >
-            {translate('deck.empty.starter')}
+            <span aria-hidden="true" className="text-2xl leading-none">+</span>
+            <span>{translate('deck.addCard')}</span>
           </button>
         </div>
-      )}
+        {blankDeck && (
+          <div className="mx-auto mt-5 flex flex-col items-center gap-3 text-center">
+            <span className="text-base font-semibold">
+              {translate('deck.empty.prompt')}
+            </span>
+            <button
+              className="btn btn-outline min-h-11 border-[#55617a] px-4 text-[#b9acff]"
+              type="button"
+              disabled={disabled}
+              onClick={onStartStarterDeck}
+            >
+              {translate('deck.empty.starter')}
+            </button>
+          </div>
+        )}
+      </div>
     </section>
   )
 }

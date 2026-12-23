@@ -23,7 +23,7 @@ describe('DeckFooter', () => {
 
     expect(markup).toContain('1 sheet of paper')
     expect(markup).toContain('Ready to print')
-    expect(markup).not.toMatch(/<button[^>]*disabled/)
+    expect(markup).not.toMatch(/<button[^>]*\sdisabled(?:\s|=|>)/)
   })
 
   it('shows the missing-front state when a card cannot print', () => {
