@@ -230,8 +230,17 @@ export const en: Catalog = {
   'print.copies.group': 'Copies of card {number}',
   'print.copies.card': 'Card {number}',
   'print.copies.type': 'Type the number of copies. Now {count}.',
-  'print.copies.input': 'Number of copies, from 1 to 999',
+  'print.copies.input': 'Number of copies, from 0 to 999',
   'print.copies.done': 'Done changing copies',
+  'print.copies.none': 'Not printing',
+  'print.off.group': 'Cards that are not printing',
+  'print.off.title': 'Not printing',
+  'print.off.count': {
+    one: '{count} card',
+    other: '{count} cards',
+  },
+  'print.off.card': 'Card {number}, not printing. Change copies.',
+  'print.off.all': 'Every card is set to 0 copies. Tap a card below to add copies.',
   'print.cardsPerPage': {
     one: '{count} card per page',
     other: '{count} cards per page',
@@ -371,6 +380,9 @@ export const en: Catalog = {
     other: '{count} cards need a front',
   },
   'deck.footer.ready': 'Ready to print',
+  'deck.footer.allZero': 'No cards are set to print',
+  'deck.footer.addCopies': 'Open Print to add copies.',
+  'deck.tile.notPrinting': 'Not printing',
   'deck.how.title': 'How printing works',
   'deck.how.intro':
     'Add a front picture to each card. Choose a back picture or color when needed.',

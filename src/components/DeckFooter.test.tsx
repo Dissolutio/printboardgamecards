@@ -34,6 +34,22 @@ describe('DeckFooter', () => {
     expect(markup).toContain('3 cards need a front')
   })
 
+  it('keeps the print dialog open to cards that are all at 0', () => {
+    const markup = renderToStaticMarkup(
+      <DeckFooter
+        summary={{ ...summary, sheets: 0 }}
+        missingFrontCount={0}
+        disabled={false}
+        allZero
+        onPrint={() => {}}
+      />,
+    )
+
+    expect(markup).toContain('No cards are set to print')
+    expect(markup).not.toContain('Ready to print')
+    expect(markup).not.toMatch(/<button[^>]*\sdisabled(?:\s|=|>)/)
+  })
+
   it('disables printing when the summary has no sheets', () => {
     const markup = renderToStaticMarkup(
       <DeckFooter

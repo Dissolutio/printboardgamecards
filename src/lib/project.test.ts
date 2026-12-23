@@ -58,6 +58,14 @@ describe('project save/load', () => {
     }
   })
 
+  it('keeps a card with 0 copies at 0 after saving and opening', () => {
+    const parsed = parseProject(
+      serializeProject(settings, [{ ...createCard(), quantity: 0 }]),
+    )
+
+    expect(parsed.ok && parsed.cards[0]!.quantity).toBe(0)
+  })
+
   it('never serializes processed sources', () => {
     const text = serializeProject(settings, [createCard()])
 

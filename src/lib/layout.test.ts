@@ -57,6 +57,19 @@ describe('layoutPages', () => {
     expect(pages.map((page) => page.placements.length)).toEqual([4, 1])
   })
 
+  it('leaves cards with 0 copies off every page', () => {
+    const off = makeCard('off', 0, 'data:image/png;base64,off', 'data:image/png;base64,back')
+    const on = makeCard('on', 1, 'data:image/png;base64,on')
+    const tight = calculateTightGrid({ paper: PAPER.LETTER, card: CARD_PRESETS.POKER })
+    const ids = (cards: Card[]) => [
+      ...layoutPages(cards, grid).flatMap((page) => page.placements),
+      ...layoutPrintAndGlue(cards, tight).flatMap((page) => page.placements),
+    ].map(({ cardId }) => cardId)
+
+    expect(new Set(ids([off, on]))).toEqual(new Set(['on']))
+    expect(ids([off])).toEqual([])
+  })
+
   it('places every card inside the Letter page margins', () => {
     const pages = layoutPages([makeCard('poker-a', 5, 'data:image/png;base64,front')], grid)
 

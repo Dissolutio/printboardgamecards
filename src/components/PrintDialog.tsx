@@ -37,6 +37,8 @@ import CalibratePrompt from './CalibratePrompt.tsx'
 import PageDrawing from './PageDrawing.tsx'
 import PageGallery from './PageGallery.tsx'
 import CopiesReadout, { type QuantityUpdate } from './CopiesReadout.tsx'
+import NotPrintingRow from './NotPrintingRow.tsx'
+import { notPrintingCards } from '../lib/deck.ts'
 import { useThumbnails } from '../hooks/useThumbnails.ts'
 import { slotKey, type CardSelection } from '../lib/pageGallery.ts'
 import PrintSettingsPanel from './PrintSettingsPanel.tsx'
@@ -268,6 +270,9 @@ function PrintFlowDialog({
     ),
   })
   const missingWarning = missingCardsWarning(missingCardCount)
+  // Follows the pages, so that a card leaves one place as it reaches the other.
+  const offCards = notPrintingCards(pageCards)
+  const cardNumbers = new Map(cards.map((card, index) => [card.id, index + 1]))
 
   const selectedIndex = cards.findIndex((card) => card.id === selection?.cardId)
   const selectedCard = step === 3 ? cards[selectedIndex] : undefined
@@ -288,6 +293,9 @@ function PrintFlowDialog({
         ) ??
         gallery?.querySelector<SVGGElement>(
           `[data-card="${selection.cardId}"]`,
+        ) ??
+        document.querySelector<HTMLButtonElement>(
+          `[data-off-card="${selection.cardId}"]`,
         )
       target?.focus({ preventScroll: true })
     }
@@ -621,8 +629,27 @@ function PrintFlowDialog({
                 />
               ) : (
                 <p className="min-h-0 flex-1 px-4 sm:px-5">
-                  {translate('print.noPages')}
+                  {translate(
+                    offCards.length > 0 && missingCardCount === 0
+                      ? 'print.off.all'
+                      : 'print.noPages',
+                  )}
                 </p>
+              )}
+              {offCards.length > 0 && (
+                <NotPrintingRow
+                  cards={offCards}
+                  numbers={cardNumbers}
+                  cardSize={CARD_PRESETS[presetName]}
+                  thumbnails={thumbnails.urls}
+                  selectedCardId={readoutOpen ? selection?.cardId : undefined}
+                  onSelect={(cardId, fromKeyboard) =>
+                    selectCard(
+                      { cardId, side: 'FRONT', copy: 0 },
+                      fromKeyboard,
+                    )
+                  }
+                />
               )}
               {missingWarning && (
                 <p
