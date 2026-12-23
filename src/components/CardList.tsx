@@ -116,6 +116,8 @@ export default function CardList({
             return (
               <button
                 key={card.id}
+                data-card-tile
+                data-card-id={card.id}
                 aria-label={label}
                 className={`relative min-w-0 overflow-hidden rounded-[5px] bg-[#1b2130] p-0 text-left ${
                   isEmpty ? 'border-0' : 'border border-[#2c3547]'

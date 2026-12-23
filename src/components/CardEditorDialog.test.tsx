@@ -21,6 +21,18 @@ function makeCard(id: string, backSrc = 'back.png'): Card {
   }
 }
 
+function makeEmptyCard(id: string): Card {
+  return {
+    ...makeCard(id, undefined),
+    frontSrc: undefined,
+    frontCrop: undefined,
+    frontProcessedSrc: undefined,
+    backSrc: undefined,
+    backCrop: undefined,
+    backProcessedSrc: undefined,
+  }
+}
+
 function renderDialog(
   cards: Card[],
   selectedId: string,
@@ -71,8 +83,9 @@ describe('CardEditorDialog', () => {
     expect(markup).toContain('role="tab"')
     expect(markup).toContain('aria-selected="true"')
     expect(markup).toContain('aria-selected="false"')
-    expect(markup).toContain('>Front</button>')
-    expect(markup).toContain('>Back</button>')
+    expect(markup).toContain('1. Front')
+    expect(markup).toContain('2. Back')
+    expect(markup).toContain('done')
     expect(markup).not.toContain('This back is used on')
     expect(cards).toEqual(before)
   })
@@ -82,6 +95,32 @@ describe('CardEditorDialog', () => {
 
     expect(markup).toContain('aria-labelledby="card-editor-tab-back"')
     expect(markup).toContain('id="card-editor-tab-back" aria-selected="true"')
+    expect(markup).not.toContain('Use this back on every card')
+  })
+
+  it('shows back sharing only for a pictured back in a multi-card deck', () => {
+    const shared = renderDialog(
+      [makeCard('card-1'), makeCard('card-2')],
+      'card-1',
+      true,
+      'back',
+    )
+    const plainColorBack = {
+      ...makeCard('color-card', undefined),
+      backSrc: undefined,
+      backCrop: undefined,
+      backProcessedSrc: undefined,
+      backBackground: { enabled: true, color: '#123456' },
+    }
+    const colorMarkup = renderDialog(
+      [plainColorBack, makeCard('card-2')],
+      'color-card',
+      true,
+      'back',
+    )
+
+    expect(shared).toContain('Use this back on every card')
+    expect(colorMarkup).not.toContain('Use this back on every card')
   })
 
   it('updates the displayed position when a neighboring card is selected', () => {
@@ -138,8 +177,53 @@ describe('CardEditorDialog', () => {
     expect(markup).toContain('aria-label="Next card"')
     expect(markup).toContain('>Duplicate card</button>')
     expect(markup).toContain('>Delete card</button>')
-    expect(markup).toContain('>Done</button>')
+    expect(markup).toContain('>Next: back</button>')
+    expect(markup).toContain('>Copies</span>')
     expect(markup).toContain('aria-label="Close"')
+  })
+
+  it('offers picture and plain-color actions for an empty side', () => {
+    const markup = renderDialog([makeEmptyCard('card-1')], 'card-1')
+
+    expect(markup).toContain('Choose front picture')
+    expect(markup).toContain('Use a plain color')
+    expect(markup).toContain('aria-label="Choose front picture"')
+    expect(markup).toContain('aria-selected="true"')
+  })
+
+  it('offers color controls and picture replacement for a plain-color side', () => {
+    const card = {
+      ...makeEmptyCard('color-card'),
+      frontBackground: { enabled: true, color: '#123456' },
+    }
+    const markup = renderDialog([card], 'color-card')
+
+    expect(markup).toContain('aria-label="Color"')
+    expect(markup).toContain('Choose a picture instead')
+    expect(markup).toContain('Remove color')
+    expect(markup).not.toContain('Use a plain color')
+  })
+
+  it('keeps advanced crop and bleed controls behind More', () => {
+    const markup = renderDialog([makeCard('card-1')], 'card-1')
+
+    expect(markup).toContain('>More</summary>')
+    expect(markup).toContain('>Fit</button>')
+    expect(markup).toContain('>Fill card</button>')
+    expect(markup).toContain('May print blurry.')
+    expect(markup).toContain('Dashes show the cut line.')
+    expect(markup).toContain('class="card-editor-zoom-slider min-h-11 flex-1"')
+    expect(markup).toContain('aria-label="Close more controls"')
+    expect(markup).toContain(
+      'class="btn btn-ghost min-h-11 px-3" aria-label="Close more controls" type="button">×</button>',
+    )
+    expect(markup).not.toMatch(/<details[^>]* open="">/)
+
+    const sharpMarkup = renderDialog(
+      [{ ...makeCard('sharp-card'), frontCrop: { x: 0, y: 0, width: 600, height: 840 } }],
+      'sharp-card',
+    )
+    expect(sharpMarkup).toContain('>Sharp enough</span>')
   })
 })
 
@@ -156,7 +240,10 @@ describe('BackUsePanel', () => {
     expect(shared).toContain('This back is used on 2 cards.')
     expect(single).not.toContain('This back is used on')
     expect(single).toContain('Other cards keep their own fronts.')
-    expect(shared).toContain('>Use this back for every card</button>')
-    expect(shared).not.toContain('disabled="">Use this back for every card</button>')
+    expect(shared).toContain('>Use this back on every card</button>')
+    expect(shared).not.toContain('disabled="">Use this back on every card</button>')
+    expect(shared).toContain('class="back-use-panel')
+    expect(shared).toContain('class="back-use-button')
+    expect(shared).toContain('class="back-use-hint')
   })
 })

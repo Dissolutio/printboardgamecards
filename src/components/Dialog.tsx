@@ -21,6 +21,8 @@ type DialogProps = {
   fullScreenOnPhone?: boolean
   bottomSheetOnPhone?: boolean
   closeButtonLabel?: string
+  panelClassName?: string
+  bodyClassName?: string
 }
 
 export function Dialog({
@@ -33,6 +35,8 @@ export function Dialog({
   fullScreenOnPhone = false,
   bottomSheetOnPhone = false,
   closeButtonLabel,
+  panelClassName,
+  bodyClassName,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
@@ -154,7 +158,7 @@ export function Dialog({
         data-shared-dialog-panel
         aria-labelledby={titleId}
         aria-modal="true"
-        className={`flex max-h-[90vh] w-full ${widthClass} flex-col overflow-hidden rounded-2xl border shadow-2xl ${panelPhoneClasses}`}
+        className={`flex max-h-[90vh] w-full ${widthClass} flex-col overflow-hidden rounded-2xl border shadow-2xl ${panelPhoneClasses} ${panelClassName ?? ''}`}
         role="dialog"
         style={{
           backgroundColor: '#181e29',
@@ -179,7 +183,9 @@ export function Dialog({
             </button>
           )}
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
+        <div className={`min-h-0 flex-1 overflow-y-auto p-5 ${bodyClassName ?? ''}`}>
+          {children}
+        </div>
         {footer !== undefined && (
           <footer
             className="shrink-0 border-t bg-[#141922] p-4"

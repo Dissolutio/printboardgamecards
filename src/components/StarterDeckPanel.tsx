@@ -362,6 +362,7 @@ export default function StarterDeckPanel({
                   areaHeight={cropArea.height}
                   bleedMode="COLOR"
                   bleed={DEFAULT_BLEED}
+                  seedMissingCrop
                   background={draftCard.backBackground}
                   error={cropError}
                   onImageSelect={(_side, file) => replaceDraft(file)}
