@@ -299,7 +299,7 @@ export const en: Catalog = {
     one: 'This back is used on {count} card.',
     other: 'This back is used on {count} cards.',
   },
-  'cardEditor.back.useForEveryCard': 'Use this back for every card',
+  'cardEditor.back.useForEveryCard': 'Use this back on every card',
   'cardEditor.back.hint': 'Other cards keep their own fronts.',
   'cardEditor.footer.duplicate': 'Duplicate card',
   'cardEditor.footer.delete': 'Delete card',

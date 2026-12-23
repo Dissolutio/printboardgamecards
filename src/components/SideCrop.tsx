@@ -356,10 +356,16 @@ export function SideCrop({
         />
       )}
       <div
-        className={`grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)] ${
+        className={`grid min-w-0 gap-3 ${
+          compact
+            ? 'min-[700px]:grid-cols-[minmax(0,1fr)_minmax(220px,280px)]'
+            : 'lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]'
+        } ${
           compact ? 'min-h-0 flex-1' : ''
         } ${
-          compact && !source ? 'grid-rows-[auto_1fr] lg:grid-rows-1' : ''
+          compact && !source
+            ? 'grid-rows-[auto_1fr] min-[700px]:grid-rows-1'
+            : ''
         }`}
       >
         <div className="min-w-0">
@@ -462,8 +468,12 @@ export function SideCrop({
             </>
           ) : (
             <button
-              className={`mx-auto block w-full max-w-[250px] rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f7bff] lg:max-w-[300px] ${
-                compact && !sideHasBackground ? 'mt-[92px]' : ''
+              className={`mx-auto block w-full max-w-[250px] rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f7bff] ${
+                compact ? 'min-[700px]:max-w-[140px]' : 'lg:max-w-[300px]'
+              } ${
+                compact && !sideHasBackground
+                  ? 'mt-[112px] min-[700px]:mt-6'
+                  : ''
               }`}
               type="button"
               aria-label={translate(chooseImageKey)}
@@ -511,7 +521,7 @@ export function SideCrop({
               compact ? 'justify-between' : 'flex-wrap'
             }`}
           >
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
               {!compact && dpi !== undefined && !isVector && (
                 <span
                   className={`badge ${isLowRes(dpi) ? 'badge-warning' : 'badge-success'}`}
@@ -520,12 +530,18 @@ export function SideCrop({
                 </span>
               )}
               {qualityLabel && (
-                <span className="text-sm text-[#a3adc2]">
+                <span
+                  className={`whitespace-nowrap text-sm ${
+                    !isVector && dpi !== undefined && isLowRes(dpi)
+                      ? 'text-[#ffd978]'
+                      : 'text-[#7ee2a8]'
+                  }`}
+                >
                   {qualityLabel}
                 </span>
               )}
             </div>
-            <span className="text-sm text-[#a3adc2]">
+            <span className="whitespace-nowrap text-sm text-[#a3adc2]">
               {translate('cardEditor.cutLineHint')}
             </span>
             <details
