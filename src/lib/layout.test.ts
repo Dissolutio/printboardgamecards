@@ -34,6 +34,10 @@ function makeCard(
   }
 }
 
+function noColor(card: Card): Card {
+  return { ...card, frontBackground: { enabled: false, color: '#ffffff' } }
+}
+
 describe('layoutPages', () => {
   const grid = calculateGrid({
     paper: PAPER.LETTER,
@@ -86,8 +90,14 @@ describe('layoutPages', () => {
     }
   })
 
-  it('skips cards without a cropped front image', () => {
-    expect(layoutPages([makeCard('uncropped', 3)], grid)).toEqual([])
+  it('skips cards without a front picture or a front color', () => {
+    expect(layoutPages([noColor(makeCard('empty', 3))], grid)).toEqual([])
+  })
+
+  it('prints a card whose front is only a color', () => {
+    const pages = layoutPages([makeCard('color-only', 3)], grid)
+
+    expect(pages.flatMap((page) => page.placements)).toHaveLength(3)
   })
 })
 
@@ -222,7 +232,7 @@ describe('layoutDuplexPages', () => {
     })
 
     it('skips a card without a front and omits a back without art or background', () => {
-      const noFront = makeCard('no-front', 1, undefined, 'back-art')
+      const noFront = noColor(makeCard('no-front', 1, undefined, 'back-art'))
       const noBack = makeCard('no-back', 1, 'front-art')
       const pages = layoutPrintAndGlue([noFront, noBack], grid)
 

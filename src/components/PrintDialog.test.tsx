@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import PrintDialog, { PrintWindowSettings } from './PrintDialog.tsx'
 import {
   missingCardsWarning,
-  printableCardCount,
+  printableCopies,
   restoreAlignButtonFocus,
   showCardOrientation,
   twoSidedWindowSetting,
@@ -92,6 +92,7 @@ function renderDialogMarkup({
       onSelectPrinter={() => {}}
       onDownload={() => {}}
       onDownloadDuplex={() => {}}
+      onQuantityChange={() => {}}
     />,
   )
 }
@@ -145,7 +146,10 @@ describe('PrintDialog sheet counts', () => {
 
   it('shows only printable cards in the sheet count', () => {
     const markup = renderDialogMarkup({
-      cards: [makeCard(10)],
+      cards: [
+        makeCard(9),
+        { ...makeCard(1), id: 'card-2', frontProcessedSrc: undefined },
+      ],
       paperName: 'LETTER',
       printMode: 'TWO_SIDES_HAND',
       cardCount: 10,
@@ -173,8 +177,13 @@ describe('PrintDialog sheet counts', () => {
   })
 
   it('does not count missing cards as printable', () => {
-    expect(printableCardCount(10, 1)).toBe(9)
-    expect(printableCardCount(1, 2)).toBe(0)
+    const empty = { ...makeCard(1), frontProcessedSrc: undefined }
+    const colorOnly = {
+      ...empty,
+      quantity: 2,
+      frontBackground: { enabled: true, color: '#ff0000' },
+    }
+    expect(printableCopies([makeCard(9), empty, colorOnly])).toBe(11)
   })
 
   it('returns focus to Align after calibration closes', () => {

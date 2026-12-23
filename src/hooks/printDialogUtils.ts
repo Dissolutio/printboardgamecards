@@ -1,14 +1,14 @@
 import { createTranslator } from '../i18n/messages.ts'
 import { en } from '../i18n/en.ts'
 import type { PrintMode } from '../lib/printSummary.ts'
+import { totalCopies } from '../lib/deck.ts'
+import { hasPrintableFront } from '../lib/piece.ts'
+import type { Card } from '../types.ts'
 
 const translate = createTranslator(en, 'en')
 
-export function printableCardCount(
-  cardCount: number,
-  missingCardCount: number,
-): number {
-  return Math.max(0, cardCount - missingCardCount)
+export function printableCopies(cards: Card[]): number {
+  return totalCopies(cards.filter(hasPrintableFront))
 }
 
 export function twoSidedWindowSetting(printMode: PrintMode): string {

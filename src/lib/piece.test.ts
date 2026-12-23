@@ -4,6 +4,7 @@ import {
   hasBackground,
   pieceFills,
   withBackgroundEnabled,
+  hasPrintableFront,
 } from './piece.ts'
 
 describe('hasBackground', () => {
@@ -83,5 +84,21 @@ describe('pieceFills', () => {
 
     expect(backgroundFor(card, 'front')).toBe('#ffffff')
     expect(backgroundFor(card, 'back')).toBe('#ffffff')
+  })
+})
+
+describe('hasPrintableFront', () => {
+  const crop = { x: 0, y: 0, width: 1, height: 1 }
+  const color = { enabled: true, color: '#ff0000' }
+  const none = { enabled: false, color: '#ffffff' }
+
+  it.each([
+    ['a processed picture', { frontProcessedSrc: 'p', frontCrop: crop, frontBackground: none }, true],
+    ['only a color', { frontBackground: color }, true],
+    ['nothing', { frontBackground: none }, false],
+    ['a picture still processing over a color', { frontSrc: 's', frontCrop: crop, frontBackground: color }, false],
+    ['a failed picture over a color', { frontSrc: 's', frontBackground: color }, false],
+  ])('%s', (_name, card, expected) => {
+    expect(hasPrintableFront(card)).toBe(expected)
   })
 })

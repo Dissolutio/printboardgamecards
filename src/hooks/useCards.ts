@@ -7,6 +7,7 @@ import {
 } from 'react'
 import {
   addCard,
+  clampQuantity,
   deleteCard,
   duplicateCard,
   stepQuantity,
@@ -277,6 +278,19 @@ export function useCards({
       ...currentCard,
       quantity: stepQuantity(currentCard.quantity, direction),
     })
+  }
+
+  function setQuantity(
+    cardId: string,
+    update: number | ((current: number) => number),
+  ) {
+    const currentCard = cardsRef.current.find((card) => card.id === cardId)
+    if (!currentCard) return
+    const quantity =
+      typeof update === 'function' ? update(currentCard.quantity) : update
+    if (!Number.isFinite(quantity)) return
+
+    updateCard({ ...currentCard, quantity: clampQuantity(quantity) })
   }
 
   function beginCardOperation(cardId: string): number {
@@ -630,6 +644,7 @@ export function useCards({
     isCurrentCardOperation,
     updateCard,
     handleQuantityStep,
+    setQuantity,
     handleAddCard,
     handleDuplicateCard,
     handleDeleteCard,
