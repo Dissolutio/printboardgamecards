@@ -7,14 +7,21 @@ import {
   calculateTightGrid,
   PAPER,
   type PieceOrientation,
+  type Size,
 } from './geometry.ts'
 import {
   layoutDuplexPages,
   layoutPrintAndGlue,
+  type Edges,
   type Placement,
 } from './layout.ts'
+import { calculateDenseGrid, layoutDensePages } from './denseLayout.ts'
 
-export type PrintMode = 'ONE_SIDE_GLUE' | 'TWO_SIDES_HAND' | 'TWO_SIDES_MACHINE'
+export type PrintMode =
+  | 'ONE_SIDE_GLUE'
+  | 'TWO_SIDES_HAND'
+  | 'TWO_SIDES_DENSE'
+  | 'TWO_SIDES_MACHINE'
 
 export type ModeSummary = {
   mode: PrintMode
@@ -45,6 +52,7 @@ export type PreviewPlacement = {
   height: number
   side: 'FRONT' | 'BACK'
   paintedBleed?: number
+  edges?: Edges
 }
 
 export type PreviewPage = {
@@ -63,6 +71,7 @@ export type LayoutDescriptionStrings = {
 const modeMessageKeys: Record<PrintMode, string> = {
   ONE_SIDE_GLUE: 'printSummary.mode.ONE_SIDE_GLUE',
   TWO_SIDES_HAND: 'printSummary.mode.TWO_SIDES_HAND',
+  TWO_SIDES_DENSE: 'printSummary.mode.TWO_SIDES_DENSE',
   TWO_SIDES_MACHINE: 'printSummary.mode.TWO_SIDES_MACHINE',
 }
 
@@ -111,6 +120,7 @@ function makePreviewPage(
       ...(placement.paintedBleed !== undefined
         ? { paintedBleed: placement.paintedBleed }
         : {}),
+      ...(placement.edges ? { edges: placement.edges } : {}),
     }
   })
 
@@ -124,6 +134,23 @@ function makePreviewPage(
 
 function makeOccurrencesBySide(): Record<'FRONT' | 'BACK', Map<string, number>> {
   return { FRONT: new Map(), BACK: new Map() }
+}
+
+function twoSidedPages(
+  mode: PrintMode,
+  cards: Card[],
+  paper: Size,
+  card: Size,
+) {
+  const none = { offsetX: 0, offsetY: 0 }
+  if (mode === 'TWO_SIDES_DENSE') {
+    return {
+      grid: calculateDenseGrid(paper, card),
+      pagePairs: layoutDensePages(cards, paper, card, none),
+    }
+  }
+  const grid = calculateGrid({ paper, card })
+  return { grid, pagePairs: layoutDuplexPages(cards, grid, none) }
 }
 
 export function summarizePrint(input: PrintInput): ModeSummary {
@@ -155,8 +182,7 @@ export function summarizePrint(input: PrintInput): ModeSummary {
     }
   }
 
-  const grid = calculateGrid({ paper, card })
-  const pagePairs = layoutDuplexPages(input.cards, grid, { offsetX: 0, offsetY: 0 })
+  const { grid, pagePairs } = twoSidedPages(input.mode, input.cards, paper, card)
 
   return {
     mode: input.mode,
@@ -177,6 +203,7 @@ export function summarizeAllModes(
   return {
     ONE_SIDE_GLUE: summarizePrint({ ...input, mode: 'ONE_SIDE_GLUE' }),
     TWO_SIDES_HAND: summarizePrint({ ...input, mode: 'TWO_SIDES_HAND' }),
+    TWO_SIDES_DENSE: summarizePrint({ ...input, mode: 'TWO_SIDES_DENSE' }),
     TWO_SIDES_MACHINE: summarizePrint({ ...input, mode: 'TWO_SIDES_MACHINE' }),
   }
 }
@@ -203,8 +230,7 @@ export function previewPages(input: PrintInput): PreviewPage[] {
     )
   }
 
-  const grid = calculateGrid({ paper, card })
-  const pagePairs = layoutDuplexPages(input.cards, grid, { offsetX: 0, offsetY: 0 })
+  const { pagePairs } = twoSidedPages(input.mode, input.cards, paper, card)
   const numbersById = makeCardNumbersById(pagePairs.flatMap(({ front }) => front))
 
   return pagePairs.flatMap(({ front, back }, index) => [

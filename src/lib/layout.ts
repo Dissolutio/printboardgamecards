@@ -20,6 +20,15 @@ export type Placement = {
   y: number
   width: number
   height: number
+  /** Dense pages only: the bleed painted on each side of the cut line. */
+  edges?: Edges
+}
+
+export type Edges = {
+  left: number
+  top: number
+  right: number
+  bottom: number
 }
 
 export type Page = {

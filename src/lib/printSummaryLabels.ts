@@ -54,8 +54,8 @@ const collectionMessages = {
 
 const modeLineMessages = {
   glue: {
-    one: '{perPage} pieces per page. {count} page.',
-    other: '{perPage} pieces per page. {count} pages.',
+    one: 'Up to {perPage} card faces per page. {count} page.',
+    other: 'Up to {perPage} card faces per page. {count} pages.',
   },
   duplex: {
     one: '{perPage} cards per page. {count} sheet.',
@@ -86,7 +86,7 @@ export function printSummaryLabels(
 
   return {
     firstCount,
-    firstLabel: glue ? 'pieces per page' : 'cards per page',
+    firstLabel: glue ? 'card faces per page' : 'cards per page',
     secondCount,
     secondLabel: fillMessage(secondLabelMessage, {
       cards: formatNumber(cardCount, locale),

@@ -41,8 +41,8 @@ import {
   layoutDuplexPages,
   layoutPrintAndGlue,
 } from './lib/layout.ts'
-import { totalCopies } from './lib/deck.ts'
 import { hasPrintableFront } from './lib/piece.ts'
+import { offersDense } from './lib/denseLayout.ts'
 import {
   summarizeAllModes,
   summarizePrint,
@@ -345,6 +345,7 @@ function App() {
     exportMode,
     isLoadingProject,
     updateSettings,
+    denseOffered: offersDense(paper, cardSize),
   })
   useEffect(() => {
     historyBusyRef.current = historyBusy
@@ -365,7 +366,6 @@ function App() {
     mode: 'ONE_SIDE_GLUE',
   })
   const cardCount = cards.length
-  const cardCopyCount = totalCopies(cards)
   const missingFrontCount = cards.filter((card) => !hasPrintableFront(card))
     .length
   async function handlePresetChange(nextPreset: PresetName) {
@@ -734,7 +734,6 @@ function App() {
         pieceOrientation={pieceOrientation}
         summaries={summaries}
         autoSummary={autoSummary}
-        cardCount={cardCopyCount}
         missingCardCount={missingFrontCount}
         disabled={isProjectControlsDisabled}
         loadingProject={isLoadingProject}
@@ -754,7 +753,9 @@ function App() {
         }
         onSelectPrinter={handleSelectPrinter}
         onDownload={handleDownload}
-        onDownloadDuplex={handleDownloadDuplex}
+        onDownloadDuplex={(kind) =>
+          void handleDownloadDuplex(kind, printMode === 'TWO_SIDES_DENSE')
+        }
         onQuantityChange={cardState.setQuantity}
       />
 

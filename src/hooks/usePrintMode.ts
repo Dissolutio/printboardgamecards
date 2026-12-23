@@ -6,7 +6,9 @@ export function usePrintMode({
   exportMode,
   isLoadingProject,
   updateSettings,
+  denseOffered,
 }: {
+  denseOffered: boolean
   exportMode: ExportMode
   isLoadingProject: boolean
   updateSettings: (settings: { exportMode: ExportMode }) => void
@@ -54,5 +56,12 @@ export function usePrintMode({
     setPrintMode(exportMode === 'DUPLEX' ? 'TWO_SIDES_HAND' : 'ONE_SIDE_GLUE')
   }, [exportMode, isLoadingProject])
 
-  return { printMode, handlePrintModeChange }
+  // A card size or paper without a dense layout falls back to accurate.
+  return {
+    printMode:
+      printMode === 'TWO_SIDES_DENSE' && !denseOffered
+        ? ('TWO_SIDES_HAND' as const)
+        : printMode,
+    handlePrintModeChange,
+  }
 }

@@ -17,6 +17,7 @@ import {
   type PrintMode,
   type PreviewPage,
 } from '../lib/printSummary.ts'
+import { isCalibrated } from '../lib/printerProfiles.ts'
 import type { Card, CardSide } from '../types.ts'
 import { formatNumber } from '../i18n/numbers.ts'
 import { createTranslator } from '../i18n/messages.ts'
@@ -32,6 +33,7 @@ import { Dialog } from './Dialog.tsx'
 import CalibrationPanel from './CalibrationPanel.tsx'
 import CalibrationWizard from './CalibrationWizard.tsx'
 import ExportPanel from './ExportPanel.tsx'
+import CalibratePrompt from './CalibratePrompt.tsx'
 import PageDrawing from './PageDrawing.tsx'
 import PageGallery from './PageGallery.tsx'
 import CopiesReadout, { type QuantityUpdate } from './CopiesReadout.tsx'
@@ -58,7 +60,6 @@ type PrintDialogProps = {
   pieceOrientation: PieceOrientation
   summaries: Record<PrintMode, ModeSummary>
   autoSummary: ModeSummary
-  cardCount: number
   missingCardCount: number
   disabled: boolean
   loadingProject: boolean
@@ -146,7 +147,7 @@ function PageSummary({
     <div className="flex items-start justify-center gap-3 md:grid md:grid-cols-2 md:items-center md:gap-x-4 md:gap-y-2">
       {illustrations.map(({ page, side }, index) => (
         <div
-          className={`w-[34%] max-w-36 min-w-20 md:w-full md:min-w-0 md:justify-self-center ${
+          className={`w-[34%] min-w-16 max-md:max-w-[min(8rem,13vh)] md:w-full md:min-w-0 md:justify-self-center ${
             largePages ? 'md:max-w-[220px]' : 'md:max-w-[130px]'
           }`}
           key={`${side}-${index}`}
@@ -175,7 +176,7 @@ function PageSummary({
       <p className="w-[24%] min-w-20 self-center text-center text-sm text-base-content/70 md:col-span-2 md:w-auto md:min-w-0 md:justify-self-center">
         <strong className="block text-4xl leading-none text-[#b9acff]">
           {formatNumber(sheets, locale)}
-        </strong>
+        </strong>{' '}
         <span className="md:hidden">{pageCountLabel}</span>
         <span className="hidden md:inline">{pageCountForCardsLabel}</span>
       </p>
@@ -186,11 +187,11 @@ function PageSummary({
 export function PrintWindowSettings({ printMode }: { printMode: PrintMode }) {
   return (
     <div className="divide-y divide-base-300 rounded-[10px] border border-base-300 bg-[#1f2633] px-3">
-      <p className="flex min-h-12 items-center justify-between gap-3 text-sm">
+      <p className="m-0 flex min-h-9 items-center justify-between gap-3 text-sm">
         <span className="text-base-content/70">{translate('print.scale')}</span>
         <strong>{translate('print.scale.value')}</strong>
       </p>
-      <p className="flex min-h-12 items-center justify-between gap-3 text-sm">
+      <p className="m-0 flex min-h-9 items-center justify-between gap-3 text-sm">
         <span className="text-base-content/70">
           {translate('print.twoSided')}
         </span>
@@ -212,7 +213,6 @@ function PrintFlowDialog({
   pieceOrientation,
   summaries,
   autoSummary,
-  cardCount,
   missingCardCount,
   disabled,
   loadingProject,
@@ -231,6 +231,9 @@ function PrintFlowDialog({
 }: PrintFlowProps & { alignButtonRef: RefObject<HTMLButtonElement | null> }) {
   const [step, setStep] = useState(1)
   const [moreOpen, setMoreOpen] = useState(false)
+  // Ask about calibration once each time the dialog opens.
+  const [calibratePrompt, setCalibratePrompt] = useState<ExportKind>()
+  const calibrateAsked = useRef(false)
   const locale = new Intl.NumberFormat().resolvedOptions().locale
   const [selection, setSelection] = useState<CardSelection>()
   const galleryRef = useRef<HTMLDivElement>(null)
@@ -319,6 +322,16 @@ function PrintFlowDialog({
     return () => window.removeEventListener('keydown', handleEscape, true)
   }, [readoutOpen])
 
+  function download(kind: ExportKind) {
+    if (!calibrateAsked.current && !isCalibrated(activeProfile)) {
+      calibrateAsked.current = true
+      setSelection(undefined)
+      setCalibratePrompt(kind)
+      return
+    }
+    onDownloadDuplex(kind)
+  }
+
   function changeStep(nextStep: number) {
     setSelection(undefined)
     setStep(nextStep)
@@ -326,6 +339,7 @@ function PrintFlowDialog({
   }
 
   return (
+    <>
     <Dialog
         open={open}
         onClose={onClose}
@@ -353,7 +367,7 @@ function PrintFlowDialog({
                 isExporting={isExporting}
                 exportError={exportError}
                 onDownload={onDownload}
-                onDownloadDuplex={onDownloadDuplex}
+                onDownloadDuplex={download}
               />
             ) : (
               <button
@@ -385,7 +399,7 @@ function PrintFlowDialog({
           </div>
 
           {step === 1 && (
-            <div className="print-flow-step-1 grid min-h-0 flex-1 content-start gap-6 overflow-hidden px-4 pb-4 sm:px-5 md:grid-cols-2 md:items-center md:content-normal md:gap-6">
+            <div className="print-flow-step-1 grid min-h-0 flex-1 content-start gap-3 overflow-y-auto px-4 pb-3 sm:px-5 md:grid-cols-2 md:items-center md:content-normal md:gap-6">
               <PageSummary
                 illustrations={illustrations}
                 paper={paper}
@@ -404,29 +418,20 @@ function PrintFlowDialog({
                 pieceOrientation={pieceOrientation}
                 summaries={summaries}
                 autoSummary={autoSummary}
-                cardCount={cardCount}
                 disabled={disabled}
                 loadingProject={loadingProject}
                 onPrintModeChange={onPrintModeChange}
                 onPieceOrientationChange={onPieceOrientationChange}
-                showCutChoice={false}
                 showOrientation={false}
-                conciseModeLine
-                handCutFirst
-                largeChoices
                 className="space-y-2"
               />
             </div>
           )}
 
           {step === 2 && (
-            <div className="print-flow-step-2 min-h-0 flex-1 overflow-hidden px-4 pb-4 sm:px-5">
-              <div
-                className={`h-full min-h-0 ${
-                  moreOpen ? 'overflow-y-auto' : 'overflow-hidden'
-                } md:grid md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-6`}
-              >
-                <div className="mb-[52px] md:mb-0">
+            <div className="print-flow-step-2 min-h-0 flex-1 overflow-y-auto px-4 pb-3 sm:px-5 md:overflow-hidden">
+              <div className="md:grid md:h-full md:min-h-0 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-6">
+                <div className="mb-3 md:mb-0">
                   <PageSummary
                     illustrations={illustrations}
                     paper={paper}
@@ -442,7 +447,7 @@ function PrintFlowDialog({
                   />
                 </div>
                 <div className="min-w-0 md:min-h-0 md:overflow-y-auto">
-                  <h3 className="mb-2 text-sm font-semibold">
+                  <h3 className="mb-1 text-sm font-semibold">
                     {translate('print.paper')}
                   </h3>
                   <div className="grid grid-cols-2 gap-2">
@@ -450,7 +455,7 @@ function PrintFlowDialog({
                       <button
                         key={paperOption}
                         aria-pressed={paperName === paperOption}
-                        className={`min-h-12 rounded-[10px] border-2 px-2 font-semibold ${
+                        className={`min-h-11 rounded-[10px] border-2 px-2 font-semibold ${
                           paperName === paperOption
                             ? 'border-[#8f7bff] bg-[#1f2633]'
                             : 'border-base-300 bg-[#1f2633]'
@@ -467,12 +472,12 @@ function PrintFlowDialog({
                       </button>
                     ))}
                   </div>
-                  <h3 className="mb-2 mt-4 text-sm font-semibold">
+                  <h3 className="mb-1 mt-2 text-sm font-semibold">
                     {translate('print.windowSettings')}
                   </h3>
                   <PrintWindowSettings printMode={printMode} />
                   {printMode !== 'ONE_SIDE_GLUE' && (
-                    <div className="mt-3 flex min-h-[84px] items-center justify-between gap-2 rounded-[10px] border border-base-300 p-3">
+                    <div className="mt-2 flex min-h-16 items-center justify-between gap-2 rounded-[10px] border border-base-300 px-3 py-2">
                       <div>
                         <p className="m-0 text-sm font-semibold">
                           {translate('print.align.title')}
@@ -501,7 +506,7 @@ function PrintFlowDialog({
                     aria-label={translate(
                       moreOpen ? 'print.more.close' : 'print.more',
                     )}
-                    className="btn btn-ghost mt-3 min-h-11 px-2"
+                    className="btn btn-ghost mt-1 min-h-11 px-2"
                     type="button"
                     onClick={() => setMoreOpen((isOpen) => !isOpen)}
                   >
@@ -589,9 +594,9 @@ function PrintFlowDialog({
                 </div>
                 <p className="m-0 flex flex-wrap items-baseline justify-between gap-x-3 text-sm text-base-content/70">
                   <span>
-                    <strong className="mr-1.5 text-2xl text-[#b9acff]">
+                    <strong className="text-2xl text-[#b9acff]">
                       {formatNumber(summary.sheets, locale)}
-                    </strong>
+                    </strong>{' '}
                     {pageCountForCardsLabel}
                   </span>
                   <span data-page-total>
@@ -647,6 +652,19 @@ function PrintFlowDialog({
           )}
         </div>
     </Dialog>
+    <CalibratePrompt
+      open={calibratePrompt !== undefined}
+      onClose={() => setCalibratePrompt(undefined)}
+      onCalibrate={() => {
+        setCalibratePrompt(undefined)
+        onCalibrationOpen()
+      }}
+      onDownload={() => {
+        if (calibratePrompt) onDownloadDuplex(calibratePrompt)
+        setCalibratePrompt(undefined)
+      }}
+    />
+    </>
   )
 }
 
@@ -702,9 +720,12 @@ export default function PrintDialog({
 
   function closeCalibration() {
     onCalibrationClose()
+    // Step 3 has no Align button, so return to the download button there.
     restoreAlignButtonFocus(
       flowProps.open,
-      () => alignButtonRef.current,
+      () =>
+        alignButtonRef.current ??
+        document.querySelector<HTMLButtonElement>('[data-download-button]'),
       (callback) => window.requestAnimationFrame(callback),
     )
   }

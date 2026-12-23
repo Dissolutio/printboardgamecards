@@ -81,7 +81,7 @@ describe('summarizePrint', () => {
     })
   })
 
-  it('counts pieces on the final glue page and cards on the final duplex page', () => {
+  it('counts card faces on the final glue page and cards on the final duplex page', () => {
     const cards = [makeCard('poker', 52, 'back-poker')]
     const glue = summarizePrint(input('POKER', 'LETTER', 'ONE_SIDE_GLUE', cards))
     const duplex = summarizePrint(input('POKER', 'LETTER', 'TWO_SIDES_HAND', cards))
@@ -94,7 +94,7 @@ describe('summarizePrint', () => {
     expect(printSummaryLabels(glue, 52, 'en')).toMatchObject({
       secondCount: '13',
       secondLabel: 'pages for 52 cards',
-      modeLine: '8 pieces per page. 13 pages.',
+      modeLine: 'Up to 8 card faces per page. 13 pages.',
     })
     expect(duplex).toMatchObject({
       cardsPerPage: 4,
@@ -256,16 +256,16 @@ describe('printSummaryLabels', () => {
     )
   })
 
-  it('uses pieces and pages for glue and cards and sheets for duplex', () => {
+  it('uses card faces and pages for glue and cards and sheets for duplex', () => {
     const glue = summarizePrint(input('POKER', 'LETTER', 'ONE_SIDE_GLUE'))
     const hand = summarizePrint(input('POKER', 'LETTER', 'TWO_SIDES_HAND'))
     const machine = summarizePrint(input('POKER', 'LETTER', 'TWO_SIDES_MACHINE'))
 
     expect(printSummaryLabels(glue, 52, 'en')).toMatchObject({
       firstCount: '8',
-      firstLabel: 'pieces per page',
+      firstLabel: 'card faces per page',
       secondLabel: 'page for 52 cards',
-      modeLine: '8 pieces per page. 1 page.',
+      modeLine: 'Up to 8 card faces per page. 1 page.',
     })
     expect(printSummaryLabels(hand, 52, 'en')).toMatchObject({
       firstLabel: 'cards per page',
