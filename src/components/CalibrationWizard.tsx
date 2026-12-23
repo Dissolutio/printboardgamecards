@@ -166,7 +166,7 @@ export default function CalibrationWizard({
     calibrationAdvice({
       observedXmm: average.xMm,
       observedYmm: average.yMm,
-      cutting: 'TWO_SIDES_HAND',
+      cutting: 'TWO_SIDES_MACHINE',
     })?.kind === 'SKIP'
   const canAdd = printerProfiles.profiles.length < MAX_PROFILES
   const target = printerProfiles.profiles.find(({ id }) => id === targetId)
