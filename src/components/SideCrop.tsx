@@ -480,7 +480,7 @@ export function SideCrop({
             <>
               <div
                 ref={workspaceRef}
-                className={`cropper-workspace relative w-full overflow-hidden rounded-xl border border-[#2c3547] focus:outline focus:outline-2 focus:outline-primary focus:outline-offset-2 ${
+                className={`cropper-workspace ${side === 'back' ? 'cropper-workspace-back' : ''} relative w-full overflow-hidden rounded-xl border border-[#2c3547] focus:outline focus:outline-2 focus:outline-primary focus:outline-offset-2 ${
                   extraControls ? 'cropper-workspace-with-extra-controls' : ''
                 }`}
                 tabIndex={0}
@@ -562,7 +562,7 @@ export function SideCrop({
                     }}
                   />
                 )}
-                {frameSize && bleedMode === 'IMAGE' && (
+                {frameSize && (
                   <div
                     aria-hidden="true"
                     className="trim-line pointer-events-none absolute left-1/2 top-1/2 z-10"

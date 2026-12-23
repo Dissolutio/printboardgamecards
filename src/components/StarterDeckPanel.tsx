@@ -253,6 +253,7 @@ export default function StarterDeckPanel({
           side="front"
           cardSize={cardSize}
           showBleedRing
+          aspectIncludesBleed={false}
           source={previewCard.frontSrc}
           alt={translate('starterDeck.preview.front')}
         />
@@ -261,6 +262,7 @@ export default function StarterDeckPanel({
           side="back"
           cardSize={cardSize}
           showBleedRing
+          aspectIncludesBleed={false}
           source={backPreview}
           alt={translate('starterDeck.preview.back')}
         />
