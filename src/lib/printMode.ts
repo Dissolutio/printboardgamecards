@@ -1,7 +1,7 @@
 import type { PrintMode } from './printSummary.ts'
 
 /** The print modes that a deck can keep. */
-export type SavedPrintMode = Exclude<PrintMode, 'TWO_SIDES_MACHINE'>
+export type SavedPrintMode = PrintMode
 export type ExportMode = 'PRINT_GLUE' | 'DUPLEX'
 
 export function exportModeFor(printMode: SavedPrintMode): ExportMode {
@@ -17,7 +17,8 @@ export function printModeFor(exportMode: ExportMode, printMode?: unknown): Saved
   if (
     (printMode === 'ONE_SIDE_GLUE' ||
       printMode === 'TWO_SIDES_HAND' ||
-      printMode === 'TWO_SIDES_DENSE') &&
+      printMode === 'TWO_SIDES_DENSE' ||
+      printMode === 'TWO_SIDES_MACHINE') &&
     exportModeFor(printMode) === exportMode
   ) {
     return printMode

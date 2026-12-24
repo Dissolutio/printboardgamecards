@@ -16,6 +16,7 @@ import {
   type Placement,
 } from './layout.ts'
 import { calculateDenseGrid, layoutDensePages } from './denseLayout.ts'
+import { cricutMarkPath, cricutTemplate, layoutCricutPages } from './cricut.ts'
 
 export type PrintMode =
   | 'ONE_SIDE_GLUE'
@@ -60,6 +61,8 @@ export type PreviewPage = {
   placements: PreviewPlacement[]
   firstCardNumber: number
   lastCardNumber: number
+  /** Registration marks as an SVG path, drawn over the cards. */
+  marks?: string
 }
 
 export type LayoutDescriptionStrings = {
@@ -149,6 +152,15 @@ function twoSidedPages(
       pagePairs: layoutDensePages(cards, paper, card, none),
     }
   }
+  if (mode === 'TWO_SIDES_MACHINE') {
+    // A card size or paper without a template has no pages.
+    const template = cricutTemplate(paper, card)
+    return {
+      grid: { cols: template?.cols ?? 0, rows: template?.rows ?? 0 },
+      pagePairs: layoutCricutPages(cards, paper, card, none),
+      marks: template && cricutMarkPath(template.markBox),
+    }
+  }
   const grid = calculateGrid({ paper, card })
   return { grid, pagePairs: layoutDuplexPages(cards, grid, none) }
 }
@@ -230,11 +242,14 @@ export function previewPages(input: PrintInput): PreviewPage[] {
     )
   }
 
-  const { pagePairs } = twoSidedPages(input.mode, input.cards, paper, card)
+  const { pagePairs, marks } = twoSidedPages(input.mode, input.cards, paper, card)
   const numbersById = makeCardNumbersById(pagePairs.flatMap(({ front }) => front))
 
   return pagePairs.flatMap(({ front, back }, index) => [
-    makePreviewPage(index * 2 + 1, front, numbersById, occurrencesBySide),
+    {
+      ...makePreviewPage(index * 2 + 1, front, numbersById, occurrencesBySide),
+      ...(marks !== undefined && { marks }),
+    },
     makePreviewPage(index * 2 + 2, back, numbersById, occurrencesBySide, 'BACK'),
   ])
 }

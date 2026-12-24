@@ -43,11 +43,21 @@ describe('PrintSettingsPanel', () => {
     )
   }
 
-  it('does not offer machine cutting', () => {
+  it('offers Cricut cutting after glue, and says it is not tested', () => {
     const markup = renderPanel('TWO_SIDES_HAND')
 
-    expect(markup).not.toContain('value="TWO_SIDES_MACHINE"')
-    expect(markup).not.toContain('Coming later')
+    expect(markup.indexOf('value="TWO_SIDES_MACHINE"')).toBeGreaterThan(
+      markup.indexOf('value="ONE_SIDE_GLUE"'),
+    )
+    expect(markup).toContain('Not tested on a machine yet')
+    expect(markup).not.toContain('Poker or Bridge cards on Letter paper only.')
+  })
+
+  it('disables Cricut cutting without a template', () => {
+    const markup = renderPanel('TWO_SIDES_HAND', 'TAROT')
+
+    expect(markup).toContain('Poker or Bridge cards on Letter paper only.')
+    expect(markup).toMatch(/disabled=""[^>]*value="TWO_SIDES_MACHINE"/)
   })
 
   it('shows card orientation only for print and glue', () => {

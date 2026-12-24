@@ -132,7 +132,7 @@ describe('summarizePrint', () => {
     ).toMatchObject({ cardsPerPage: 8, rotated: true })
   })
 
-  it('uses the same duplex grid for hand and machine modes', () => {
+  it('uses the Cricut template for machine cutting', () => {
     const summaries = summarizeAllModes({
       cards: [makeCard('poker', 5)],
       presetName: 'POKER',
@@ -140,14 +140,28 @@ describe('summarizePrint', () => {
       pieceOrientation: 'ROTATED',
     })
     expect(summaries.TWO_SIDES_MACHINE).toMatchObject({
-      cardsPerPage: summaries.TWO_SIDES_HAND.cardsPerPage,
-      pages: summaries.TWO_SIDES_HAND.pages,
-      sheets: summaries.TWO_SIDES_HAND.sheets,
-      lastPageCards: summaries.TWO_SIDES_HAND.lastPageCards,
-      columns: summaries.TWO_SIDES_HAND.columns,
-      rows: summaries.TWO_SIDES_HAND.rows,
-      rotated: summaries.TWO_SIDES_HAND.rotated,
+      cardsPerPage: 4,
+      pages: 4,
+      sheets: 2,
+      lastPageCards: 1,
+      columns: 2,
+      rows: 2,
+      rotated: false,
     })
+  })
+
+  it('has no machine pages without a template', () => {
+    expect(
+      summarizePrint(input('POKER', 'A4', 'TWO_SIDES_MACHINE', [makeCard('poker', 5)])),
+    ).toMatchObject({ cardsPerPage: 0, pages: 0, sheets: 0 })
+  })
+
+  it('draws registration marks on machine fronts only', () => {
+    const [front, back] = previewPages(
+      input('BRIDGE', 'LETTER', 'TWO_SIDES_MACHINE', [makeCard('bridge', 2)]),
+    )
+    expect(front!.marks).toContain('M')
+    expect(back!.marks).toBeUndefined()
   })
 })
 

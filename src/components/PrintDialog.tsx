@@ -34,6 +34,8 @@ import CalibrationPanel from './CalibrationPanel.tsx'
 import CalibrationWizard from './CalibrationWizard.tsx'
 import ExportPanel from './ExportPanel.tsx'
 import CalibratePrompt from './CalibratePrompt.tsx'
+import CricutGuide, { type CricutGuideView } from './CricutGuide.tsx'
+import { cricutTemplate } from '../lib/cricut.ts'
 import PageDrawing from './PageDrawing.tsx'
 import PageGallery from './PageGallery.tsx'
 import CopiesReadout, { type QuantityUpdate } from './CopiesReadout.tsx'
@@ -76,7 +78,8 @@ type PrintDialogProps = {
   onPieceOrientationChange: (orientation: string) => void
   onSelectPrinter: (id: string) => void
   onDownload: () => void
-  onDownloadDuplex: (kind: ExportKind) => void
+  /** Resolves to true when the file was downloaded. */
+  onDownloadDuplex: (kind: ExportKind) => void | Promise<boolean | undefined>
   onQuantityChange: (cardId: string, update: QuantityUpdate) => void
 }
 
@@ -233,6 +236,13 @@ function PrintFlowDialog({
 }: PrintFlowProps & { alignButtonRef: RefObject<HTMLButtonElement | null> }) {
   const [step, setStep] = useState(1)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [guide, setGuide] = useState<CricutGuideView>()
+  const [downloaded, setDownloaded] = useState(false)
+  const template =
+    printMode === 'TWO_SIDES_MACHINE'
+      ? cricutTemplate(paper, CARD_PRESETS[presetName])
+      : undefined
+  const guideTrigger = useRef<HTMLElement>(null)
   // Ask about calibration once each time the dialog opens.
   const [calibratePrompt, setCalibratePrompt] = useState<ExportKind>()
   const calibrateAsked = useRef(false)
@@ -330,6 +340,18 @@ function PrintFlowDialog({
     return () => window.removeEventListener('keydown', handleEscape, true)
   }, [readoutOpen])
 
+  function openGuide(view: CricutGuideView, trigger: HTMLElement) {
+    guideTrigger.current = trigger
+    setSelection(undefined)
+    setGuide(view)
+  }
+
+  // The shared dialog cannot return focus to a button behind a second dialog.
+  function closeGuide() {
+    setGuide(undefined)
+    window.requestAnimationFrame(() => guideTrigger.current?.focus())
+  }
+
   function download(kind: ExportKind) {
     if (!calibrateAsked.current && !isCalibrated(activeProfile)) {
       calibrateAsked.current = true
@@ -337,7 +359,12 @@ function PrintFlowDialog({
       setCalibratePrompt(kind)
       return
     }
-    onDownloadDuplex(kind)
+    void runDownload(kind)
+  }
+
+  async function runDownload(kind: ExportKind) {
+    setDownloaded(false)
+    if (await onDownloadDuplex(kind)) setDownloaded(true)
   }
 
   function changeStep(nextStep: number) {
@@ -376,6 +403,18 @@ function PrintFlowDialog({
                 exportError={exportError}
                 onDownload={onDownload}
                 onDownloadDuplex={download}
+                next={
+                  template && downloaded && (
+                    <button
+                      className="btn btn-link min-h-11 basis-full"
+                      type="button"
+                      data-cricut-next
+                      onClick={(event) => openGuide('deck', event.currentTarget)}
+                    >
+                      {translate('cricut.next')}
+                    </button>
+                  )
+                }
               />
             ) : (
               <button
@@ -455,6 +494,17 @@ function PrintFlowDialog({
                   />
                 </div>
                 <div className="min-w-0 md:min-h-0 md:overflow-y-auto">
+                  {template && (
+                    <button
+                      className="btn btn-outline mb-2 min-h-11 w-full justify-between border-secondary text-secondary"
+                      type="button"
+                      aria-haspopup="dialog"
+                      onClick={(event) => openGuide('setup', event.currentTarget)}
+                    >
+                      {translate('cricut.open')}
+                      <span aria-hidden="true">›</span>
+                    </button>
+                  )}
                   <h3 className="mb-1 text-sm font-semibold">
                     {translate('print.paper')}
                   </h3>
@@ -679,6 +729,14 @@ function PrintFlowDialog({
           )}
         </div>
     </Dialog>
+    {template && guide && (
+      <CricutGuide
+        view={guide}
+        template={template}
+        onViewChange={setGuide}
+        onClose={closeGuide}
+      />
+    )}
     <CalibratePrompt
       open={calibratePrompt !== undefined}
       onClose={() => setCalibratePrompt(undefined)}
@@ -687,7 +745,7 @@ function PrintFlowDialog({
         onCalibrationOpen()
       }}
       onDownload={() => {
-        if (calibratePrompt) onDownloadDuplex(calibratePrompt)
+        if (calibratePrompt) void runDownload(calibratePrompt)
         setCalibratePrompt(undefined)
       }}
     />

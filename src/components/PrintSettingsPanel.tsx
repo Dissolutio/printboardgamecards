@@ -22,7 +22,7 @@ type PrintSettingsPanelProps = {
   className?: string
 }
 
-// In the order that the person reads them. Machine cutting is not offered yet.
+// In the order that the person reads them.
 const PRINT_MODES: Array<{
   value: PrintMode
   labelKey: string
@@ -52,9 +52,10 @@ const PRINT_MODES: Array<{
   },
   {
     value: 'TWO_SIDES_MACHINE',
-    labelKey: 'deck.print.twoSidesMachine',
-    tipKey: 'deck.print.comingLater',
-    offered: () => false,
+    labelKey: 'print.choice.cricut',
+    tipKey: 'print.tip.cricut',
+    // Shown always. It is disabled when there is no template.
+    offered: () => true,
   },
 ]
 
@@ -79,20 +80,24 @@ export default function PrintSettingsPanel({
 
   return (
     <section className={className ?? 'space-y-4'}>
-      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+      <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
         <legend className="sr-only">{translate('deck.print.cutChoice')}</legend>
         {PRINT_MODES.filter(({ offered }) => offered(summaries)).map(
           ({ value, labelKey, tipKey }) => {
             const summary = summaries[value]
-            const line = translate(
-              value === 'ONE_SIDE_GLUE'
-                ? 'print.choice.faces'
-                : 'print.choice.cards',
-              {
-                count: summary.sheets,
-                cards: formatNumber(summary.cardsPerPage, locale),
-              },
-            )
+            const cricut = value === 'TWO_SIDES_MACHINE'
+            const unavailable = cricut && summary.cardsPerPage === 0
+            const line = unavailable
+              ? translate('print.choice.cricut.unavailable')
+              : translate(
+                  value === 'ONE_SIDE_GLUE'
+                    ? 'print.choice.faces'
+                    : 'print.choice.cards',
+                  {
+                    count: summary.sheets,
+                    cards: formatNumber(summary.cardsPerPage, locale),
+                  },
+                )
             const label = translate(labelKey)
             return (
               <div
@@ -103,14 +108,18 @@ export default function PrintSettingsPanel({
                     : 'border-base-300'
                 }`}
               >
-                <label className="flex min-h-[68px] min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-2 pl-3">
+                <label
+                  className={`flex min-h-[60px] min-w-0 flex-1 items-center gap-2.5 py-1.5 pl-3 ${
+                    unavailable ? 'cursor-not-allowed' : 'cursor-pointer'
+                  }`}
+                >
                   <input
                     className="radio radio-secondary shrink-0"
                     type="radio"
                     name="print-mode"
                     value={value}
                     checked={printMode === value}
-                    disabled={disabled}
+                    disabled={disabled || unavailable}
                     onChange={() => onPrintModeChange(value)}
                   />
                   <span className="min-w-0 text-sm">
@@ -118,6 +127,11 @@ export default function PrintSettingsPanel({
                     <span className="block text-xs text-base-content/70">
                       {line}
                     </span>
+                    {cricut && (
+                      <span className="block text-xs text-[#ffd978]">
+                        {translate('print.choice.cricut.untested')}
+                      </span>
+                    )}
                   </span>
                 </label>
                 <ChoiceTip
