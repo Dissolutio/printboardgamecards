@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { ExportKind, PrinterProfile } from '../lib/printerProfiles.ts'
 import { hasCalibration } from '../lib/printerProfiles.ts'
 import type { ExportMode } from '../hooks/useSettings.ts'
@@ -55,6 +56,8 @@ type ExportPanelProps = {
   exportError?: string
   onDownload: () => void
   onDownloadDuplex: (kind: ExportKind) => void
+  /** Shown under the buttons, for example the next step after a download. */
+  next?: ReactNode
 }
 
 export default function ExportPanel({
@@ -65,6 +68,7 @@ export default function ExportPanel({
   exportError,
   onDownload,
   onDownloadDuplex,
+  next,
 }: ExportPanelProps) {
   const actions = createDownloadActions({
     exportMode,
@@ -102,6 +106,7 @@ export default function ExportPanel({
           })}
         </p>
       )}
+      {next}
       {exportError && (
         <p role="alert" className="basis-full text-sm text-error">
           {exportError}

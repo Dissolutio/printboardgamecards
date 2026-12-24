@@ -30,6 +30,7 @@ import { getImageType } from '../lib/imageType.ts'
 import { loadImageSize, renderCrop } from '../lib/renderCrop.ts'
 import { parseProject, serializeProject } from '../lib/project.ts'
 import { printModeFor, type SavedPrintMode } from '../lib/printMode.ts'
+import type { PrintMode } from '../lib/printSummary.ts'
 import { findDisallowedSources } from '../lib/sourcePolicy.ts'
 import { isSvgUrl } from '../lib/vectorSource.ts'
 import { BACK_DESIGNS, BACK_PALETTES, backSvgToDataUrl, generateBackSvg } from '../lib/backDesigns.ts'
@@ -645,7 +646,11 @@ export function useProjectIo(options: UseProjectIoOptions) {
     )
   }
 
-  async function handleDownloadDuplex(kind: ExportKind, dense = false) {
+  /** True when the file was downloaded. */
+  async function handleDownloadDuplex(
+    kind: ExportKind,
+    mode: PrintMode = 'TWO_SIDES_HAND',
+  ) {
     if (presetInProgressRef.current || projectOperationInProgressRef.current) return
     if (pageCount === 0) {
       setExportError('Add a front picture or a front color before exporting.')
@@ -664,13 +669,15 @@ export function useProjectIo(options: UseProjectIoOptions) {
           grid={grid}
           cardSize={cardSize}
           calibration={exportCalibrationPt(kind, paperProfile)}
-          dense={dense}
+          dense={mode === 'TWO_SIDES_DENSE'}
+          cricut={mode === 'TWO_SIDES_MACHINE'}
         />,
       ).toBlob()
       downloadBlob(
         pdfBlob,
         duplexPdfFilename(kind, paperName, paperProfile.name),
       )
+      return true
     } catch (error) {
       setExportError(
         error instanceof Error ? error.message : 'PDF export failed. Please try again.',

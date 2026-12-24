@@ -4,6 +4,7 @@ import { exportModeFor, printModeFor } from './printMode.ts'
 describe('print mode', () => {
   it('keeps the dense mode', () => {
     expect(printModeFor('DUPLEX', 'TWO_SIDES_DENSE')).toBe('TWO_SIDES_DENSE')
+    expect(printModeFor('DUPLEX', 'TWO_SIDES_MACHINE')).toBe('TWO_SIDES_MACHINE')
     expect(exportModeFor('TWO_SIDES_DENSE')).toBe('DUPLEX')
   })
 

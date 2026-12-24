@@ -19,6 +19,7 @@ import { prepareSideCrop, useProjectIo } from './hooks/useProjectIo.tsx'
 import { usePrinterProfiles } from './hooks/usePrinterProfiles.ts'
 import { recordPrintedSheet } from './lib/calibrationWizard.ts'
 import { usePrintMode } from './hooks/usePrintMode.ts'
+import { cricutTemplate } from './lib/cricut.ts'
 import {
   useSettings,
   type PaperName,
@@ -382,6 +383,7 @@ function App() {
     printMode: savedPrintMode,
     updateSettings,
     denseOffered: offersDense(paper, cardSize),
+    cricutOffered: cricutTemplate(paper, cardSize) !== undefined,
   })
   useEffect(() => {
     historyBusyRef.current = historyBusy
@@ -802,9 +804,7 @@ function App() {
         }
         onSelectPrinter={handleSelectPrinter}
         onDownload={handleDownload}
-        onDownloadDuplex={(kind) =>
-          void handleDownloadDuplex(kind, printMode === 'TWO_SIDES_DENSE')
-        }
+        onDownloadDuplex={(kind) => handleDownloadDuplex(kind, printMode)}
         onQuantityChange={cardState.setQuantity}
       />
 

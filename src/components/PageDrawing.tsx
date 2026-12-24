@@ -3,6 +3,7 @@ import { DEFAULT_BLEED, type Size } from '../lib/geometry.ts'
 import type { PreviewPage, PreviewPlacement } from '../lib/printSummary.ts'
 import { artworkFrame } from '../lib/pieceArtwork.ts'
 import { hasBackground, pieceFills } from '../lib/piece.ts'
+import { CRICUT_MARK_COLOR } from '../lib/cricut.ts'
 import type { Card, CardSide } from '../types.ts'
 import { createTranslator } from '../i18n/messages.ts'
 import { en } from '../i18n/en.ts'
@@ -193,6 +194,9 @@ export default function PageDrawing({
           </g>
         )
       })}
+      {page.marks && (
+        <path data-cricut-marks d={page.marks} fill={CRICUT_MARK_COLOR} />
+      )}
     </svg>
   )
 }
