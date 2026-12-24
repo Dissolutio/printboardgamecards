@@ -287,7 +287,7 @@ export const en: Catalog = {
     'Put the sheet on the mat with the fronts up. Put its top edge at the top left of the grid.',
   'cricut.deck.cut': 'Cut. Repeat these steps for each sheet.',
   'cricut.deck.paper': 'Use white matte paper.',
-  'cricut.deck.bleed': 'Turn Bleed off in Design Space.',
+  'cricut.deck.bleed': 'In Design Space, use Letter as the page size and turn Bleed off.',
   'cricut.deck.last': 'The Cricut can cut some empty cards on the last sheet.',
   'print.tip.accurate':
     'For precision and expensive paper. First calibrate your printer with one test page.',
