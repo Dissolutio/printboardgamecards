@@ -1,6 +1,13 @@
+import { createTranslator } from '../i18n/messages.ts'
+import { en } from '../i18n/en.ts'
 import type { CardSide } from '../types.ts'
 
-/** A small picture of a card: a diamond for a front, a lattice for a back. */
+const translate = createTranslator(en, 'en')
+
+/**
+ * A letter that names the side: dark on white for a front, white on dark for a
+ * back. A symbol here could look like a suit on a playing card.
+ */
 export default function SideMark({
   side,
   width,
@@ -14,35 +21,20 @@ export default function SideMark({
   const isFront = side === 'front'
 
   return (
-    <svg
+    <span
       aria-hidden="true"
       data-side-mark={side}
-      className="pointer-events-none absolute h-4 w-[14px]"
-      viewBox="0 0 14 16"
+      className={`pointer-events-none absolute flex h-4 min-w-[14px] items-center justify-center rounded-[4px] border px-[2px] text-[11px] font-bold leading-none ${
+        isFront
+          ? 'border-[#10141c] bg-white text-[#10141c]'
+          : 'border-white bg-[#10141c] text-white'
+      }`}
       style={{
         left: `${Math.round(width * 0.05) + 2}px`,
         bottom: `${Math.round(height * 0.05) + 2}px`,
       }}
     >
-      <rect
-        x="0.75"
-        y="0.75"
-        width="12.5"
-        height="14.5"
-        rx={isFront ? 2.5 : 1}
-        fill={isFront ? '#ffffff' : '#10141c'}
-        stroke={isFront ? '#10141c' : '#ffffff'}
-        strokeWidth="1.5"
-      />
-      {isFront ? (
-        <path d="M7 3.5 10.5 8 7 12.5 3.5 8Z" fill="#10141c" />
-      ) : (
-        <path
-          d="M2.5 4 11.5 13M2.5 9 7 13.5M7 2.5 11.5 7M11.5 3 2.5 12M7 2.5 2.5 7M11.5 8 7 13"
-          stroke="#ffffff"
-          strokeWidth="1.2"
-        />
-      )}
-    </svg>
+      {translate(isFront ? 'deck.tile.mark.front' : 'deck.tile.mark.back')}
+    </span>
   )
 }

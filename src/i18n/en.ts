@@ -157,6 +157,8 @@ export const en: Catalog = {
   'deck.side.fronts': 'Fronts',
   'deck.side.backs': 'Backs',
   'deck.grid.label': 'Cards',
+  'deck.tile.mark.front': 'F',
+  'deck.tile.mark.back': 'B',
   'deck.tile.front.empty': 'Card {number}, front, empty',
   'deck.tile.front.picture': 'Card {number}, front, has a picture',
   'deck.tile.front.color': 'Card {number}, front, has a color',
