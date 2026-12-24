@@ -45,3 +45,17 @@ describe('createLongPress', () => {
     expect(onLongPress).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('long press state', () => {
+  it('reports that the press was held until the next press', () => {
+    vi.useFakeTimers()
+    const press = createLongPress(100)
+    press.down(0, 0, () => {})
+    expect(press.hasFired()).toBe(false)
+    vi.advanceTimersByTime(100)
+    expect(press.hasFired()).toBe(true)
+    press.down(0, 0)
+    expect(press.hasFired()).toBe(false)
+    vi.useRealTimers()
+  })
+})

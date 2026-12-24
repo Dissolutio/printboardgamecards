@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createTranslator } from '../i18n/messages.ts'
 import { en } from '../i18n/en.ts'
+import { useCardFlips } from '../hooks/useCardFlips.ts'
 import { useCardSelection } from '../hooks/useCardSelection.ts'
 import { isBlankDeck } from '../lib/selection.ts'
 import { notPrintingCards } from '../lib/deck.ts'
@@ -88,7 +89,7 @@ export default function DeckScreen({
   onAddCard,
   onOpenCard,
 }: DeckScreenProps) {
-  const [side, setSide] = useState<CardSide>('front')
+  const cardFlips = useCardFlips(cards, deckVersion)
   const selection = useCardSelection(cards, deckVersion)
   const [highlightIds, setHighlightIds] = useState<ReadonlySet<string>>()
   const pendingFocus = useRef<FocusTarget>(undefined)
@@ -183,14 +184,14 @@ export default function DeckScreen({
         cardCount={cardCount}
         sheets={summary.sheets}
         allZero={allZero}
-        side={side}
+        side={cardFlips.side}
         disabled={disabled}
         printDisabled={restoring}
         historyDisabled={historyDisabled}
         canUndo={canUndo}
         canRedo={canRedo}
         onProjectNameChange={onProjectNameChange}
-        onSideChange={setSide}
+        onSideChange={cardFlips.setAll}
         onUndo={onUndo}
         onRedo={onRedo}
         onOpenSettings={onOpenSettings}
@@ -216,7 +217,7 @@ export default function DeckScreen({
       )}
       <div className="flex shrink-0 items-stretch justify-center gap-2 px-4 pt-2 min-[700px]:hidden">
         <div className="min-w-0 flex-1">
-          <SideSwitch side={side} onChange={setSide} />
+          <SideSwitch side={cardFlips.side} onChange={cardFlips.setAll} />
         </div>
         <button
           data-select-button
@@ -234,7 +235,9 @@ export default function DeckScreen({
       <CardList
         cards={cards}
         cardSize={cardSize}
-        side={side}
+        side={cardFlips.flips.side}
+        flips={cardFlips.flips}
+        onFlip={cardFlips.flip}
         disabled={disabled}
         onAdd={onAddCard}
         onSelect={onOpenCard}

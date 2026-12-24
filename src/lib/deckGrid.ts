@@ -9,6 +9,11 @@ export function showAddCardLabel(tileWidth: number) {
   return tileWidth >= 72
 }
 
+/** A flip button needs a tile that is about twice its own width. */
+export function showFlipButton(tileWidth: number) {
+  return tileWidth >= 90
+}
+
 export function calculateDeckGrid({
   tileCount,
   width,

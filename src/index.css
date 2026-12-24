@@ -699,3 +699,65 @@ a:hover {
     animation: none;
   }
 }
+
+/* Gallery cards are objects that can turn over. */
+.card-3d {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition-property: transform;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.card-3d-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  background: #1b2130;
+  backface-visibility: hidden;
+}
+
+/* The light edge is on the side of the card that is nearer to the viewer. */
+.card-3d-face[data-face='front'] {
+  box-shadow: -2px 0 0 #c3cad8, 0 3px 7px rgb(0 0 0 / 55%);
+}
+
+.card-3d-face[data-face='back'] {
+  transform: rotateY(180deg);
+  box-shadow: 2px 0 0 #c3cad8, 0 3px 7px rgb(0 0 0 / 55%);
+}
+
+/* The far side of the card is in shadow. */
+.card-3d-shade {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(to right, transparent 45%, rgb(0 0 0 / 30%));
+  pointer-events: none;
+}
+
+[data-face='back'] > .card-3d-shade {
+  background: linear-gradient(to left, transparent 45%, rgb(0 0 0 / 30%));
+}
+
+/* A turning card passes in front of its neighbors. */
+.deck-tile:has([data-turning]) {
+  z-index: 1;
+}
+
+@media (hover: hover) {
+  .card-flip-button {
+    opacity: 0;
+  }
+
+  .deck-tile:hover .card-flip-button,
+  .deck-tile:focus-within .card-flip-button {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-3d {
+    transition: none;
+  }
+}
