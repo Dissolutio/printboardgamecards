@@ -539,6 +539,9 @@ export const en: Catalog = {
     'Back image crop workspace. Use arrow keys to move the image. Use plus and minus to zoom.',
   'cardEditor.source.alt.front': 'Front picture to crop',
   'cardEditor.source.alt.back': 'Back picture to crop',
+  'cardEditor.image.video': 'Videos cannot be printed. Choose a still picture.',
+  'cardEditor.image.animated':
+    'This picture moves, so it cannot be printed. Choose a still picture.',
   'cardEditor.image.error': 'This image could not be loaded. Choose another file.',
   'cardEditor.bleed.mode': 'Bleed mode for this card',
   'cardEditor.bleed.extendImage': 'Extend image',

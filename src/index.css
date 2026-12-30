@@ -471,6 +471,16 @@ a:hover {
   background: var(--card-paper);
 }
 
+/* Smaller cards make room for the message on a short screen. */
+@media (max-height: 760px) {
+  .starter-panel:has(.starter-status [role='alert']) .starter-preview {
+    min-height: 0;
+    flex-basis: 156px;
+    grid-template-columns: repeat(2, 94px);
+    padding: 10px;
+  }
+}
+
 .starter-controls {
   display: flex;
   min-height: 0;

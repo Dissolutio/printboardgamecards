@@ -27,6 +27,7 @@ import { cropAreaSize, sameCropRect } from '../lib/crop.ts'
 import { centeredMaximumCrop } from '../lib/cropConvert.ts'
 import { planBackSync } from '../lib/backSync.ts'
 import { getImageType } from '../lib/imageType.ts'
+import { imageMotion } from '../lib/movingImage.ts'
 import { loadImageSize, renderCrop } from '../lib/renderCrop.ts'
 import { isSvgFile } from '../lib/vectorSource.ts'
 import {
@@ -52,6 +53,10 @@ import {
 import type { CropRender } from '../lib/savedDeck.ts'
 import type { Card, CardSide, PixelCropRect } from '../types.ts'
 import type { ConfirmOptions } from '../components/useConfirm.tsx'
+import { createTranslator } from '../i18n/messages.ts'
+import { en } from '../i18n/en.ts'
+
+const translate = createTranslator(en, 'en')
 
 type PresetName = keyof typeof CARD_PRESETS
 type QuantityDirection = -1 | 1
@@ -458,6 +463,8 @@ export function useCards({
     void (async () => {
       let nextProcessedUrl: string | undefined
       try {
+        const motion = await imageMotion(sourceFile)
+        if (motion !== 'still') throw new Error(translate(`cardEditor.image.${motion}`))
         const imageSize = await loadImageSize(nextSourceUrl)
         const operationCardSize = CARD_PRESETS[presetForOperation]
         const areaSize = cropAreaSize(

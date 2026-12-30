@@ -1,6 +1,7 @@
 import type { Size } from './geometry.ts'
 import type { PixelCropRect } from '../types.ts'
 import { intersectCrop } from './intersectCrop.ts'
+import { imageMotion } from './movingImage.ts'
 import { isSvgUrl } from './vectorSource.ts'
 import { svgIntrinsicSize } from './svgSize.ts'
 
@@ -44,6 +45,33 @@ async function svgSizeFromSource(
     return { isSvg: true, size: svgIntrinsicSize(svgText) }
   } catch {
     return { isSvg: isSvgUrlSource }
+  }
+}
+
+/**
+ * Turns a moving picture into a still of its first frame, at the same size.
+ * Decks from before moving pictures were refused can still hold one.
+ */
+export async function stillPicture(blob: Blob): Promise<Blob> {
+  // A moving SVG stays as it is. A still would lose its sharp print quality.
+  if (blob.type === 'image/svg+xml') return blob
+  if ((await imageMotion(blob)) !== 'animated') return blob
+  const url = URL.createObjectURL(blob)
+  try {
+    const { width, height } = await loadImageSize(url)
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext('2d')
+    if (!context) return blob
+    context.drawImage(await loadImage(url), 0, 0)
+    return await new Promise((resolve) => {
+      canvas.toBlob((still) => resolve(still ?? blob), 'image/png')
+    })
+  } catch {
+    return blob
+  } finally {
+    URL.revokeObjectURL(url)
   }
 }
 
