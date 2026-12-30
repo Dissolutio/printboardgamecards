@@ -50,3 +50,15 @@ export function framingForCrop(
     zoom: displayScale / (media.width / media.naturalWidth),
   }
 }
+
+/**
+ * The size of the cut line on the screen. The crop area includes the bleed only
+ * when the picture extends into it. With a solid color bleed, the crop area is
+ * the card itself, so the cut line is the edge of the picture.
+ */
+export function cutLineSize(frame: Size, area: Size, card: Size): Size {
+  return {
+    width: (frame.width * card.width) / area.width,
+    height: (frame.height * card.height) / area.height,
+  }
+}

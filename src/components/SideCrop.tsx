@@ -19,6 +19,7 @@ import { backgroundFor, hasBackground } from '../lib/piece.ts'
 import { centeredMaximumCrop } from '../lib/cropConvert.ts'
 import {
   cropForMode,
+  cutLineSize,
   framingForCrop,
   matchingMode,
   type FramingMode,
@@ -478,8 +479,9 @@ export function SideCrop({
     side === 'front' ? 'cardEditor.replace.front' : 'cardEditor.replace.back'
   const chooseImageKey =
     side === 'front' ? 'cardEditor.choose.front' : 'cardEditor.choose.back'
-  const bleedInsetX = frameSize ? (bleed / areaWidth) * frameSize.width : 0
-  const bleedInsetY = frameSize ? (bleed / areaHeight) * frameSize.height : 0
+  const cutLine = frameSize
+    ? cutLineSize(frameSize, { width: areaWidth, height: areaHeight }, cardSize)
+    : undefined
   const ringWidth = frameSize ? (bleed / cardSize.width) * frameSize.width : 0
 
   const tools: CropTool[] = source
@@ -772,13 +774,13 @@ export function SideCrop({
                   }}
                 />
               )}
-              {frameSize && (
+              {cutLine && (
                 <div
                   aria-hidden="true"
                   className="trim-line pointer-events-none absolute left-1/2 top-1/2 z-10"
                   style={{
-                    width: frameSize.width - 2 * bleedInsetX,
-                    height: frameSize.height - 2 * bleedInsetY,
+                    width: cutLine.width,
+                    height: cutLine.height,
                     transform: 'translate(-50%, -50%)',
                   }}
                 />
