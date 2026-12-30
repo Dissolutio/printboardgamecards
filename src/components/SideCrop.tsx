@@ -32,6 +32,7 @@ import {
   type Gesture,
   type GestureSource,
 } from '../lib/cropGesture.ts'
+import { IMAGE_ACCEPT } from '../lib/movingImage.ts'
 import { renderCrop } from '../lib/renderCrop.ts'
 import type { BleedMode, Card, CardBackground, CardSide, PixelCropRect } from '../types.ts'
 import { createTranslator } from '../i18n/messages.ts'
@@ -693,7 +694,7 @@ export function SideCrop({
         className="sr-only"
         type="file"
         tabIndex={-1}
-        accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.svg,image/*"
+        accept={IMAGE_ACCEPT}
         aria-label={translate(replaceImageKey)}
         onChange={(event) => selectImage(event.currentTarget.files?.[0])}
       />

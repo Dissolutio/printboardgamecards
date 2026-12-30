@@ -27,7 +27,7 @@ import {
 } from '../lib/printerProfiles.ts'
 import { recordPrintedSheet } from '../lib/calibrationWizard.ts'
 import { getImageType } from '../lib/imageType.ts'
-import { loadImageSize, renderCrop } from '../lib/renderCrop.ts'
+import { loadImageSize, renderCrop, stillPicture } from '../lib/renderCrop.ts'
 import { parseProject, serializeProject } from '../lib/project.ts'
 import { printModeFor, type SavedPrintMode } from '../lib/printMode.ts'
 import type { PrintMode } from '../lib/printSummary.ts'
@@ -142,7 +142,7 @@ async function fileToDataUrl(file: File): Promise<string> {
 async function dataUrlToBlobUrl(url: string): Promise<string> {
   const response = await fetch(url)
   if (!response.ok) throw new Error('Could not read an image from the project file.')
-  return URL.createObjectURL(await response.blob())
+  return URL.createObjectURL(await stillPicture(await response.blob()))
 }
 
 type UseProjectIoOptions = {

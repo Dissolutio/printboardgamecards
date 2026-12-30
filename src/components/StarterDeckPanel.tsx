@@ -11,6 +11,7 @@ import {
 } from '../lib/backDesigns.ts'
 import { backSvgSize } from '../lib/starterDeckBuild.ts'
 import { isSvgFile } from '../lib/vectorSource.ts'
+import { IMAGE_ACCEPT, imageMotion } from '../lib/movingImage.ts'
 import { getImageType } from '../lib/imageType.ts'
 import type { Card, CardSide, PixelCropRect } from '../types.ts'
 import { createTranslator } from '../i18n/messages.ts'
@@ -18,7 +19,6 @@ import { en } from '../i18n/en.ts'
 import { SideCrop } from './SideCrop.tsx'
 import CardFace from './CardFace.tsx'
 
-const IMAGE_ACCEPT = '.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.svg,image/*'
 const numberFormat = new Intl.NumberFormat()
 const translate = createTranslator(en, 'en')
 
@@ -73,6 +73,7 @@ export default function StarterDeckPanel({
   const [imageFile, setImageFile] = useState<File>()
   const [draftCard, setDraftCard] = useState<Card>()
   const [processedBlob, setProcessedBlob] = useState<Blob>()
+  const imageRequest = useRef(0)
   const [cropError, setCropError] = useState<string | undefined>(undefined)
   const [cropResetMessage, setCropResetMessage] = useState<string | undefined>(undefined)
   const [cropResetRevision, setCropResetRevision] = useState(0)
@@ -132,6 +133,7 @@ export default function StarterDeckPanel({
   }
 
   function clearDraft() {
+    imageRequest.current += 1
     revokeDraftUrls()
     setImageFile(undefined)
     setDraftCard(undefined)
@@ -140,7 +142,14 @@ export default function StarterDeckPanel({
     setCropResetMessage(undefined)
   }
 
-  function replaceDraft(file: File) {
+  async function replaceDraft(file: File) {
+    const request = ++imageRequest.current
+    const motion = await imageMotion(file)
+    if (request !== imageRequest.current) return
+    if (motion !== 'still') {
+      setCropError(translate(`cardEditor.image.${motion}`))
+      return
+    }
     const type = getImageType(file)
     const sourceFile =
       (!file.type || file.type.toLowerCase() === 'application/octet-stream') && type
@@ -243,7 +252,7 @@ export default function StarterDeckPanel({
         aria-label={translate('starterDeck.image.choose')}
         onChange={(event) => {
           const file = event.currentTarget.files?.[0]
-          if (file) replaceDraft(file)
+          if (file) void replaceDraft(file)
           event.currentTarget.value = ''
         }}
       />

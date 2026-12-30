@@ -1,3 +1,4 @@
+import { stillPicture } from './renderCrop.ts'
 import {
   parseProject,
   type ProjectFile,
@@ -303,15 +304,21 @@ export function createProjectStore(
         if (!parsed) return null
 
         const urls = new Map<string, string>()
+        // The next save must store these pictures again.
+        const changedHashes = new Set<string>()
         for (const hash of parsed.hashes) {
           const image = await storage.readImage(hash)
           if (!(image instanceof Blob)) throw new Error('Stored image is missing.')
-          const url = createObjectURL(image)
+          const still = await stillPicture(image)
+          const url = createObjectURL(still)
           createdUrls.push(url)
           urls.set(hash, url)
+          if (still !== image) changedHashes.add(hash)
         }
         savedHashes.clear()
-        for (const [hash, url] of urls) savedHashes.set(url, hash)
+        for (const [hash, url] of urls) {
+          if (!changedHashes.has(hash)) savedHashes.set(url, hash)
+        }
         const cards = parsed.project.cards.map((card) => {
           const nextCard = { ...card }
           for (const side of ['front', 'back'] as const) {
