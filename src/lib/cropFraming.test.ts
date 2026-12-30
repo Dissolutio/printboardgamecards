@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cropForMode, framingForCrop, matchingMode } from './cropFraming.ts'
+import { cropAreaSize } from './crop.ts'
+import { cropForMode, cutLineSize, framingForCrop, matchingMode } from './cropFraming.ts'
 
 const image = { width: 1200, height: 800 }
 const area = { width: 180, height: 252 }
@@ -28,5 +29,23 @@ describe('crop framing', () => {
       { width: 150, height: 200 },
     )
     expect(framing).toEqual({ x: 0, y: 0, zoom: 1 })
+  })
+})
+
+describe('cutLineSize', () => {
+  const card = { width: 180, height: 252 }
+
+  it('is inside the frame when the picture extends into the bleed', () => {
+    const area = cropAreaSize(card, 9, 'IMAGE')
+    expect(cutLineSize({ width: 396, height: 540 }, area, card)).toEqual({
+      width: 360,
+      height: 504,
+    })
+  })
+
+  it('is the edge of the picture when the bleed is a solid color', () => {
+    const area = cropAreaSize(card, 9, 'COLOR')
+    const frame = { width: 360, height: 504 }
+    expect(cutLineSize(frame, area, card)).toEqual(frame)
   })
 })
